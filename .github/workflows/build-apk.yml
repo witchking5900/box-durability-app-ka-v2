@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -62,3 +65,19 @@ jobs:
           name: BoxDurability-APK-KA
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release (Auto-Update via Obtainium)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PKG_VER=$(node -p "require('./package.json').version")
+          TAG="v${PKG_VER}-b${GITHUB_RUN_NUMBER}"
+          cp android/app/build/outputs/apk/debug/app-debug.apk BoxDurability.apk
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" BoxDurability.apk --clobber
+          else
+            gh release create "$TAG" BoxDurability.apk \
+              --title "Box Durability ${TAG}" \
+              --notes "Automated Android APK build #${GITHUB_RUN_NUMBER} (v${PKG_VER})." \
+              --latest
+          fi
