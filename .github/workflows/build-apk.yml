@@ -16,6 +16,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Verify persistent signing key is present
+        run: |
+          if [ ! -f "signing/debug.keystore" ]; then
+            echo "::error::signing/debug.keystore is missing from the repository! Upload the signing/ folder so updates never fail with failureConflict."
+            exit 1
+          fi
+          mkdir -p ~/.android
+          cp signing/debug.keystore ~/.android/debug.keystore
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -32,12 +41,15 @@ jobs:
         with:
           packages: 'platform-tools'
 
-      - name: Install persistent personal signing key
-        run: |
-          mkdir -p ~/.android
-          if [ -f "signing/debug.keystore" ]; then
-            cp signing/debug.keystore ~/.android/debug.keystore
-          fi
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('package-lock.json', 'package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
 
       - name: Install dependencies
         run: npm install
@@ -45,7 +57,7 @@ jobs:
       - name: Build TypeScript web bundle
         run: npm run build
 
-      - name: Add Android platform & patch manifest/version
+      - name: Add Android platform & patch manifest/signing/version
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
@@ -58,6 +70,15 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
+
+      - name: Verify APK signing fingerprint
+        run: |
+          CERT_OUT=$(keytool -printcert -jarfile android/app/build/outputs/apk/debug/app-debug.apk)
+          echo "$CERT_OUT"
+          if ! echo "$CERT_OUT" | grep -q "A3:63:86:87:13:BA:E2:71"; then
+            echo "::error::APK was NOT signed with persistent signing/debug.keystore!"
+            exit 1
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
