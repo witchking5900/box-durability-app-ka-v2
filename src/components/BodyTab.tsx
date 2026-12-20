@@ -306,17 +306,25 @@ export const BodyTab: React.FC<Props> = ({ state, onLogWeight, onDeleteWeight })
 
         <div className="milestone-box">
           <TrendingDown size={16} className="accent-success" />
-          {bmi.nextMilestoneKg !== null ? (
-            <span className="small">
-              <strong>{t.nextMilestone}:</strong> {bmi.nextMilestoneKg.toFixed(1)} kg (BMI{' '}
-              {bmi.nextMilestoneBmi}) —{' '}
-              <strong className="accent-success">
-                {bmi.kgToMilestone.toFixed(1)} {t.kgToGo}
-              </strong>
-            </span>
-          ) : (
-            <span className="small success-text">{t.atTarget}</span>
-          )}
+          <div className="small">
+            {bmi.nextMilestoneKg !== null ? (
+              <div>
+                <strong>{t.nextMilestone}:</strong> {bmi.nextMilestoneKg.toFixed(1)} kg (BMI{' '}
+                {bmi.nextMilestoneBmi}) —{' '}
+                <strong className="accent-success">
+                  {bmi.kgToMilestone.toFixed(1)} {t.kgToGo}
+                </strong>
+              </div>
+            ) : (
+              <div className="success-text">{t.atTarget}</div>
+            )}
+            {effective.weightKg > state.settings.goalWeightKg && (
+              <div className="muted" style={{ marginTop: 2 }}>
+                {t.goalWeightLabel}: {state.settings.goalWeightKg.toFixed(1)} kg (
+                {(effective.weightKg - state.settings.goalWeightKg).toFixed(1)} {t.kgToGo})
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -407,6 +415,10 @@ export const BodyTab: React.FC<Props> = ({ state, onLogWeight, onDeleteWeight })
           <div className="streak-tile">
             <div className="streak-val">{habits.noSnackStreak}</div>
             <div className="small muted">{t.noSnackStreak}</div>
+          </div>
+          <div className="streak-tile">
+            <div className="streak-val accent-success">{habits.proteinStreak}</div>
+            <div className="small muted">{t.proteinStreak}</div>
           </div>
           <div className="streak-tile">
             <div className="streak-val accent-water">{habits.hydrationStreak}</div>

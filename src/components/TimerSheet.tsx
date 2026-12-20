@@ -8,7 +8,6 @@ interface WakeLockSentinelLike {
   release(): Promise<void>;
 }
 
-
 interface Props {
   config: ActiveTimerConfig;
   lang: Lang;
@@ -44,19 +43,19 @@ export const TimerSheet: React.FC<Props> = ({ config, lang, onClose, onComplete 
     };
 
     const requestLock = async () => {
-  if (!('wakeLock' in navigator) || !navigator.wakeLock) return;
-  try {
-    const sentinel = await navigator.wakeLock.request('screen');
-    if (cancelled) {
-      await sentinel.release();
-      return;
-    }
-    wakeLockRef.current = sentinel;
-    setWakeLockActive(true);
-  } catch {
-    setWakeLockActive(false);
-  }
-};
+      if (!('wakeLock' in navigator) || !navigator.wakeLock) return;
+      try {
+        const sentinel = await navigator.wakeLock.request('screen');
+        if (cancelled) {
+          await sentinel.release();
+          return;
+        }
+        wakeLockRef.current = sentinel;
+        setWakeLockActive(true);
+      } catch {
+        setWakeLockActive(false);
+      }
+    };
 
     if (running && !finished) {
       requestLock();

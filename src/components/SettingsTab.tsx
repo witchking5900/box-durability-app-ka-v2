@@ -7,6 +7,7 @@ import {
   Globe,
   Sliders,
   Upload,
+  Utensils,
   X,
 } from 'lucide-react';
 import { T } from '../i18n/translations';
@@ -277,6 +278,91 @@ export const SettingsTab: React.FC<Props> = ({
             className="toggle-checkbox"
             checked={state.settings.showSnackEquivalents}
             onChange={(e) => onUpdateSettings({ showSnackEquivalents: e.target.checked })}
+          />
+        </label>
+      </div>
+
+      {/* Nutrition & Deficit Targets */}
+      <div className="card settings-card">
+        <div className="row-gap-sm" style={{ marginBottom: 10 }}>
+          <Utensils size={18} className="accent-primary" />
+          <h3 className="card-title">{t.nutritionTitle}</h3>
+        </div>
+
+        <div className="settings-grid-2">
+          <label className="mini-field">
+            <span className="small muted">{t.calorieCeiling}</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              className="text-input"
+              value={state.settings.calorieTarget}
+              onChange={(e) => {
+                const v = parseInt(e.target.value, 10);
+                if (Number.isFinite(v) && v >= 1200 && v <= 5000) {
+                  onUpdateSettings({ calorieTarget: v });
+                }
+              }}
+            />
+          </label>
+          <label className="mini-field">
+            <span className="small muted">{t.proteinFloorG}</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              className="text-input"
+              value={state.settings.proteinFloor}
+              onChange={(e) => {
+                const v = parseInt(e.target.value, 10);
+                if (Number.isFinite(v) && v >= 60 && v <= 320) {
+                  onUpdateSettings({ proteinFloor: v });
+                }
+              }}
+            />
+          </label>
+          <label className="mini-field">
+            <span className="small muted">{t.baselineKcal}</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              className="text-input"
+              value={state.settings.baselineKcal}
+              onChange={(e) => {
+                const v = parseInt(e.target.value, 10);
+                if (Number.isFinite(v) && v >= 1200 && v <= 4000) {
+                  onUpdateSettings({ baselineKcal: v });
+                }
+              }}
+            />
+          </label>
+          <label className="mini-field">
+            <span className="small muted">{t.goalWeightKg}</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              step="0.5"
+              className="text-input"
+              value={state.settings.goalWeightKg}
+              onChange={(e) => {
+                const v = parseFloat(e.target.value);
+                if (Number.isFinite(v) && v >= 45 && v <= 160) {
+                  onUpdateSettings({ goalWeightKg: v });
+                }
+              }}
+            />
+          </label>
+        </div>
+
+        <label className="switch-row" style={{ marginTop: 12 }}>
+          <div>
+            <div className="strong-text small">{t.adaptBaselineToggle}</div>
+            <div className="small muted">{t.adaptBaselineSub}</div>
+          </div>
+          <input
+            type="checkbox"
+            className="toggle-checkbox"
+            checked={state.settings.adaptBaselineToWeight}
+            onChange={(e) => onUpdateSettings({ adaptBaselineToWeight: e.target.checked })}
           />
         </label>
       </div>

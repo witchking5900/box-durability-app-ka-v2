@@ -1,5 +1,6 @@
 import { EXERCISES } from '../data/exercises';
 import {
+  AppSettings,
   AppState,
   DayLog,
   DayRole,
@@ -361,10 +362,151 @@ export function calcWeekHydrationStats(
   };
 }
 
+
+export function calcEffectiveBaselineKcal(
+  weightKg: number,
+  settings: Pick<AppSettings, 'baselineKcal' | 'adaptBaselineToWeight'>
+): number {
+  if (!settings.adaptBaselineToWeight) return settings.baselineKcal;
+  // Anchored at 97 kg = settings.baselineKcal (default 2100 kcal); scales ~12 kcal per kg change
+  return Math.max(1450, Math.round(settings.baselineKcal + (weightKg - 97) * 12));
+}
+
+export interface DayNutritionSummary {
+  intakeKcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  baselineKcal: number;
+  activeKcal: number;
+  estimatedTdee: number;
+  isTracked: boolean;
+  isEven: boolean;
+  deficitKcal: number;
+  proteinRemaining: number;
+  kcalRemaining: number;
+  proteinHit: boolean;
+  underFuelRisk: boolean;
+}
+
+export function calcDayNutrition(
+  dayLog: DayLog | undefined,
+  weightKg: number,
+  level: ProgressionLevel,
+  settings: Pick<
+    AppSettings,
+    'calorieTarget' | 'proteinFloor' | 'baselineKcal' | 'adaptBaselineToWeight'
+  >
+): DayNutritionSummary {
+  const entries = dayLog?.foodEntries ?? [];
+  let intakeKcal = 0;
+  let protein = 0;
+  let carbs = 0;
+  let fat = 0;
+
+  for (const e of entries) {
+    intakeKcal += e.kcal;
+    protein += e.protein;
+    carbs += e.carbs;
+    fat += e.fat;
+  }
+
+  intakeKcal = Math.round(intakeKcal);
+  protein = Number(protein.toFixed(1));
+  carbs = Number(carbs.toFixed(1));
+  fat = Number(fat.toFixed(1));
+
+  const baselineKcal = calcEffectiveBaselineKcal(weightKg, settings);
+  const activeKcal = calcDayBurn(dayLog, weightKg, level).total;
+  const estimatedTdee = baselineKcal + activeKcal;
+
+  const isEven = Boolean(dayLog?.isEvenDay) || entries.length === 0;
+  const isTracked = !isEven && entries.length > 0;
+  const deficitKcal = isTracked ? estimatedTdee - intakeKcal : 0;
+
+  const highOutputDay = Boolean(
+    dayLog && (dayLog.boxingDone || dayLog.walk.steps >= 18000 || activeKcal >= 650)
+  );
+  const underFuelRisk = isTracked && highOutputDay && deficitKcal >= 1150;
+
+  return {
+    intakeKcal,
+    protein,
+    carbs,
+    fat,
+    baselineKcal,
+    activeKcal,
+    estimatedTdee,
+    isTracked,
+    isEven,
+    deficitKcal,
+    proteinRemaining: Math.max(0, Number((settings.proteinFloor - protein).toFixed(1))),
+    kcalRemaining: settings.calorieTarget - intakeKcal,
+    proteinHit: isTracked && protein >= settings.proteinFloor,
+    underFuelRisk,
+  };
+}
+
+export interface WeekNutritionSummary {
+  loggedDays: number;
+  evenDays: number;
+  proteinFloorHits: number;
+  avgIntakeKcal: number;
+  avgProtein: number;
+  rollingDeficitKcal: number;
+  estimatedFatDeltaKg: number;
+}
+
+export function calcWeekNutritionSummary(
+  week: WeekCycle,
+  weightLog: WeightEntry[],
+  level: ProgressionLevel,
+  settings: Pick<
+    AppSettings,
+    'calorieTarget' | 'proteinFloor' | 'baselineKcal' | 'adaptBaselineToWeight'
+  >
+): WeekNutritionSummary {
+  const weekEndIso = addDaysIso(week.weekStartIso, 6);
+  const effKg = getEffectiveWeight(weightLog, weekEndIso).weightKg;
+
+  let loggedDays = 0;
+  let evenDays = 0;
+  let proteinFloorHits = 0;
+  let sumIntake = 0;
+  let sumProtein = 0;
+  let rollingDeficitKcal = 0;
+
+  for (let i = 0; i < 7; i++) {
+    const dateIso = addDaysIso(week.weekStartIso, i);
+    const log = week.days[dateIso];
+    const n = calcDayNutrition(log, effKg, level, settings);
+    if (n.isTracked) {
+      loggedDays += 1;
+      sumIntake += n.intakeKcal;
+      sumProtein += n.protein;
+      rollingDeficitKcal += n.deficitKcal;
+      if (n.proteinHit) proteinFloorHits += 1;
+    } else if (log?.isEvenDay) {
+      evenDays += 1;
+    }
+  }
+
+  return {
+    loggedDays,
+    evenDays,
+    proteinFloorHits,
+    avgIntakeKcal: loggedDays > 0 ? Math.round(sumIntake / loggedDays) : 0,
+    avgProtein: loggedDays > 0 ? Math.round(sumProtein / loggedDays) : 0,
+    rollingDeficitKcal,
+    estimatedFatDeltaKg: Number((rollingDeficitKcal / 7700).toFixed(2)),
+  };
+}
+
 export function calcHabitStats(state: AppState): {
   sleepStreak: number;
   noSnackStreak: number;
   hydrationStreak: number;
+  proteinStreak: number;
   totalCravingsDefeated: number;
 } {
   const allDays: Record<string, { log: DayLog; role: DayRole }> = {};
@@ -411,10 +553,26 @@ export function calcHabitStats(state: AppState): {
     if (hydrationStreak > 365) break;
   }
 
+  const isProteinHit = (iso: string): boolean => {
+    const entry = allDays[iso];
+    if (!entry || entry.log.isEvenDay || !entry.log.foodEntries?.length) return false;
+    const protein = entry.log.foodEntries.reduce((sum, e) => sum + e.protein, 0);
+    return protein >= state.settings.proteinFloor;
+  };
+
+  let proteinStreak = 0;
+  let pCursor = isProteinHit(today) ? today : addDaysIso(today, -1);
+  while (isProteinHit(pCursor)) {
+    proteinStreak += 1;
+    pCursor = addDaysIso(pCursor, -1);
+    if (proteinStreak > 365) break;
+  }
+
   return {
     sleepStreak: countStreak('sleepBy2330'),
     noSnackStreak: countStreak('noLateSnacks'),
     hydrationStreak,
+    proteinStreak,
     totalCravingsDefeated,
   };
 }

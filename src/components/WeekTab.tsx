@@ -20,6 +20,7 @@ import {
   ShieldAlert,
   Sparkles,
   Timer,
+  Utensils,
   Wind,
   X,
   Zap,
@@ -44,6 +45,7 @@ import {
 import {
   calcBoxingKcal,
   calcDayBurn,
+  calcDayNutrition,
   calcExerciseKcal,
   calcHabitStats,
   calcHydrationTarget,
@@ -78,6 +80,7 @@ interface Props {
   onDismissProgression: (weekStartIso: string) => void;
   onLaunchTimer: (config: ActiveTimerConfig) => void;
   onOpenSos: () => void;
+  onOpenFoodTab: () => void;
 }
 
 export const WeekTab: React.FC<Props> = ({
@@ -88,6 +91,7 @@ export const WeekTab: React.FC<Props> = ({
   onDismissProgression,
   onLaunchTimer,
   onOpenSos,
+  onOpenFoodTab,
 }) => {
   const lang = state.settings.lang;
   const t = T[lang];
@@ -126,6 +130,17 @@ export const WeekTab: React.FC<Props> = ({
   const dayBurn = useMemo(
     () => calcDayBurn(dayLog, effectiveWeightKg, state.settings.progressionLevel),
     [dayLog, effectiveWeightKg, state.settings.progressionLevel]
+  );
+
+  const dayNutrition = useMemo(
+    () =>
+      calcDayNutrition(
+        dayLog,
+        effectiveWeightKg,
+        state.settings.progressionLevel,
+        state.settings
+      ),
+    [dayLog, effectiveWeightKg, state.settings]
   );
 
   const hydrationTarget = useMemo(
@@ -434,6 +449,26 @@ export const WeekTab: React.FC<Props> = ({
           </button>
         </div>
       </div>
+
+      {/* Compact Fuel & Protein Bar (jumps to Food tab) */}
+      <button type="button" className="card fuel-mini-bar" onClick={onOpenFoodTab}>
+        <div className="row-gap-sm">
+          <Utensils size={16} className="accent-primary" />
+          <span className="small strong-text">{t.week.fuelBarLabel}:</span>
+          {dayNutrition.isTracked ? (
+            <span className="small">
+              <strong>{dayNutrition.intakeKcal}</strong>/{state.settings.calorieTarget} kcal •{' '}
+              <strong className={dayNutrition.proteinHit ? 'accent-success' : 'accent-amber'}>
+                {dayNutrition.protein}g
+              </strong>
+              /{state.settings.proteinFloor}g P
+            </span>
+          ) : (
+            <span className="small muted">{t.week.fuelBarEven}</span>
+          )}
+        </div>
+        <span className="small strong-text accent-primary">{t.week.fuelBarOpen}</span>
+      </button>
 
       {/* Gentle Auto-Progression Nudge */}
       {showProgressionNudge && (

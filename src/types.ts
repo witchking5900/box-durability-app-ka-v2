@@ -65,6 +65,38 @@ export interface WalkLog {
   minutes: number;
 }
 
+export type FoodCategory = 'staples' | 'georgian' | 'treats' | 'custom';
+export type FoodUnit = 'g' | 'ml' | 'pc';
+
+export interface FoodItem {
+  id: string;
+  category: FoodCategory;
+  nameKa: string;
+  nameEn: string;
+  servingLabelKa?: string;
+  servingLabelEn?: string;
+  servingAmount: number;
+  unit: FoodUnit;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  isCustom?: boolean;
+}
+
+export interface FoodLogEntry {
+  id: string;
+  foodId?: string;
+  name: string;
+  amount: number;
+  unit: FoodUnit;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  loggedAt: number;
+}
+
 export interface DayLog {
   dateIso: string; // YYYY-MM-DD
   boxingDone: boolean;
@@ -74,6 +106,8 @@ export interface DayLog {
   exerciseOverrides: Partial<Record<ExerciseId, ExerciseOverride>>;
   walk: WalkLog;
   waterMl: number;
+  foodEntries: FoodLogEntry[];
+  isEvenDay: boolean;
   kneeStatus?: KneeStatus;
   cardioStatus?: CardioStatus;
   sleepBy2330: boolean;
@@ -111,6 +145,11 @@ export interface AppSettings {
   weighInReminderTime: string; // HH:MM default 08:30
   hydrationReminderEnabled: boolean;
   hydrationReminderTime: string; // HH:MM default 15:00
+  calorieTarget: number; // default 2100 kcal daily ceiling
+  proteinFloor: number; // default 160 g daily floor
+  baselineKcal: number; // default 2100 kcal resting/baseline reference at 97 kg
+  adaptBaselineToWeight: boolean; // adapt baseline as weight changes
+  goalWeightKg: number; // default 75 kg
 }
 
 export interface AppState {
@@ -118,6 +157,8 @@ export interface AppState {
   settings: AppSettings;
   weightLog: WeightEntry[];
   weeks: Record<string, WeekCycle>; // keyed by Monday YYYY-MM-DD
+  customFoods: FoodItem[];
+  hiddenBuiltInFoodIds: string[];
 }
 
 export interface TimerStage {

@@ -5,6 +5,7 @@ export interface Translations {
   offline: string;
   tabs: {
     week: string;
+    food: string;
     body: string;
     settings: string;
   };
@@ -86,6 +87,78 @@ export interface Translations {
     waterBottle: string;
     waterShaker: string;
     waterUndo: string;
+    fuelBarLabel: string;
+    fuelBarEven: string;
+    fuelBarOpen: string;
+  };
+  food: {
+    title: string;
+    intakeLabel: string;
+    proteinLabel: string;
+    carbsShort: string;
+    fatShort: string;
+    ceilingLabel: string;
+    floorLabel: string;
+    floorHit: string;
+    leftG: string;
+    overBy: string;
+    ledgerTitle: string;
+    baseline: string;
+    active: string;
+    estTdee: string;
+    netDeficit: string;
+    netSurplus: string;
+    evenModeBadge: string;
+    markEvenDay: string;
+    evenDayActive: string;
+    evenDayHint: string;
+    underFuelTitle: string;
+    underFuelDesc: string;
+    quickCombosTitle: string;
+    morningAnchor: string;
+    morningAnchorSub: string;
+    proteinPatchTitle: string;
+    addFromLibrary: string;
+    quickEstimate: string;
+    loggedMealsTitle: string;
+    noMealsYet: string;
+    weeklyLedgerTitle: string;
+    loggedDays: string;
+    avgIntake: string;
+    avgProtein: string;
+    proteinHits: string;
+    rollingDeficit: string;
+    estFatTrend: string;
+    libraryTitle: string;
+    searchPlaceholder: string;
+    catAll: string;
+    catStaples: string;
+    catGeorgian: string;
+    catTreats: string;
+    catCustom: string;
+    newFoodBtn: string;
+    amountLabel: string;
+    addBtn: string;
+    editBtn: string;
+    deleteBtn: string;
+    createFoodTitle: string;
+    editFoodTitle: string;
+    foodNamePlaceholder: string;
+    categoryLabel: string;
+    servingAmountLabel: string;
+    unitLabel: string;
+    per100gToggle: string;
+    per100gHint: string;
+    caloriesLabel: string;
+    proteinGLabel: string;
+    carbsGLabel: string;
+    fatGLabel: string;
+    saveFoodBtn: string;
+    resetBuiltInBtn: string;
+    quickEstTitle: string;
+    quickEstNamePlaceholder: string;
+    saveToLibraryCheck: string;
+    logEntryBtn: string;
   };
   sos: {
     title: string;
@@ -155,6 +228,8 @@ export interface Translations {
     cravingsWon: string;
     hydrationStreak: string;
     weekAvgWater: string;
+    proteinStreak: string;
+    goalWeightLabel: string;
     currentLevel: string;
     weightHistory: string;
     deleteEntry: string;
@@ -172,6 +247,13 @@ export interface Translations {
     progressionLevel: string;
     snackEquivToggle: string;
     snackEquivSub: string;
+    nutritionTitle: string;
+    calorieCeiling: string;
+    proteinFloorG: string;
+    baselineKcal: string;
+    goalWeightKg: string;
+    adaptBaselineToggle: string;
+    adaptBaselineSub: string;
     appearanceTitle: string;
     language: string;
     theme: string;
@@ -212,9 +294,10 @@ export const T: Record<Lang, Translations> = {
     appTitle: 'კრივის რეჟიმი',
     offline: 'ოფლაინ',
     tabs: {
-      week: 'ეს კვირა',
+      week: 'კვირა',
+      food: 'კვება',
       body: 'სხეული',
-      settings: 'პარამეტრები',
+      settings: 'პარამეტრი',
     },
     weekdaysShort: ['ორშ', 'სამ', 'ოთხ', 'ხუთ', 'პარ', 'შაბ', 'კვი'],
     weekdaysFull: [
@@ -343,6 +426,78 @@ export const T: Record<Lang, Translations> = {
       waterBottle: '+500 მლ',
       waterShaker: '+750 მლ',
       waterUndo: '−250',
+      fuelBarLabel: 'დღის კვება',
+      fuelBarEven: 'თანაბარი დღე',
+      fuelBarOpen: 'კვება →',
+    },
+    food: {
+      title: 'კალორიები და ცილა',
+      intakeLabel: 'მიღებული კალორია',
+      proteinLabel: 'ცილა (მინიმუმი)',
+      carbsShort: 'ნახშ.',
+      fatShort: 'ცხიმი',
+      ceilingLabel: 'ზღვარი',
+      floorLabel: 'მინიმუმი',
+      floorHit: 'მიზანი შესრულდა!',
+      leftG: 'გ დარჩა',
+      overBy: 'გადაჭარბება',
+      ledgerTitle: 'ენერგიის ბალანსი და დეფიციტი',
+      baseline: 'ბაზა',
+      active: 'აქტიური',
+      estTdee: 'ჯამური წვა',
+      netDeficit: 'დეფიციტი',
+      netSurplus: 'პლიუსი',
+      evenModeBadge: 'თანაბარი / შენარჩუნება',
+      markEvenDay: 'მონიშნე თანაბარ დღედ',
+      evenDayActive: 'თანაბარი დღე (0 დეფიციტი)',
+      evenDayHint: 'ჩაუწერელი ან თანაბარი დღეები ითვლება შენარჩუნებად და არ ამახინჯებს კვირის დეფიციტს.',
+      underFuelTitle: 'ძლიერი დატვირთვა — აღდგენის რისკი',
+      underFuelDesc: 'დიდ ნაბიჯებზე ან კრივის დღეს 1,150+ კკალ დეფიციტმა შეიძლება გამოიწვიოს გადაღლა და ღამის შიმშილი. დაამატე ცილა.',
+      quickCombosTitle: 'სწრაფი დამატება',
+      morningAnchor: 'დილის საბაზისო (+368 კკალ)',
+      morningAnchorSub: 'შვრია 50გ + მაწონი 275გ + შავი ყავა',
+      proteinPatchTitle: 'ცილის სწრაფი შევსება',
+      addFromLibrary: 'საკვების ბაზა',
+      quickEstimate: 'სწრაფი შეფასება',
+      loggedMealsTitle: 'დღეს ჩაწერილი საკვები',
+      noMealsYet: 'დღეს საკვები ჯერ არ ჩაგიწერია (დღე ითვლება თანაბრად).',
+      weeklyLedgerTitle: 'კვირის კვების ტრენდი',
+      loggedDays: 'ჩაწერილი დღე',
+      avgIntake: 'საშ. მიღება',
+      avgProtein: 'საშ. ცილა',
+      proteinHits: '160გ+ ცილა',
+      rollingDeficit: 'კვირის დეფიციტი',
+      estFatTrend: 'სავარაუდო ცხიმის კლება',
+      libraryTitle: 'საკვების ოფლაინ ბაზა',
+      searchPlaceholder: 'მოძებნე საკვები...',
+      catAll: 'ყველა',
+      catStaples: 'ცილა/საბაზისო',
+      catGeorgian: 'ქართული',
+      catTreats: 'ტკბილი',
+      catCustom: 'ჩემი',
+      newFoodBtn: '+ ახალი',
+      amountLabel: 'რაოდენობა',
+      addBtn: 'დამატება',
+      editBtn: 'რედაქტირება',
+      deleteBtn: 'წაშლა',
+      createFoodTitle: 'ახალი საკვების დამატება',
+      editFoodTitle: 'საკვების რედაქტირება',
+      foodNamePlaceholder: 'მაგ. სუბვეი სენდვიჩი, თინუსი, ბრინჯი...',
+      categoryLabel: 'კატეგორია',
+      servingAmountLabel: 'პორციის ზომა',
+      unitLabel: 'ერთეული',
+      per100gToggle: 'შემყავს 100 გრამზე (ეტიკეტიდან)',
+      per100gHint: 'ჩაწერე ეტიკეტის მნიშვნელობები 100 გ/მლ-ზე — აპი თვითონ გადაითვლის პორციაზე.',
+      caloriesLabel: 'კალორია (kcal)',
+      proteinGLabel: 'ცილა (გ)',
+      carbsGLabel: 'ნახშირწყ. (გ)',
+      fatGLabel: 'ცხიმი (გ)',
+      saveFoodBtn: 'ბაზაში შენახვა',
+      resetBuiltInBtn: 'საწყისი მნიშვნელობა',
+      quickEstTitle: 'სწრაფი ჩანაწერი (რესტორანი / დიაპაზონი)',
+      quickEstNamePlaceholder: 'მაგ. Subway სენდვიჩი, ლანჩი...',
+      saveToLibraryCheck: 'შეინახე საკვების ბაზაშიც',
+      logEntryBtn: 'დღეში ჩაწერა',
     },
     sos: {
       title: 'ღამის სნექის SOS (21:00+)',
@@ -412,6 +567,8 @@ export const T: Record<Lang, Translations> = {
       cravingsWon: 'დამარცხებული SOS',
       hydrationStreak: 'წყლის მიზანი (დღე)',
       weekAvgWater: 'საშუალო წყალი / დღე',
+      proteinStreak: 'ცილის მიზანი (დღე)',
+      goalWeightLabel: 'საბოლოო მიზანი',
       currentLevel: 'პროგრესის დონე',
       weightHistory: 'აწონვების ისტორია',
       deleteEntry: 'წაშლა',
@@ -429,6 +586,13 @@ export const T: Record<Lang, Translations> = {
       progressionLevel: 'სახლის ვარჯიშების დონე',
       snackEquivToggle: 'სნექ-ექვივალენტის ჩვენება',
       snackEquivSub: 'აჩვენებს კვირის წვას პეჩენიის და შავი შოკოლადის ექვივალენტში.',
+      nutritionTitle: 'კვების და დეფიციტის მიზნები',
+      calorieCeiling: 'დღის კალორიების ზღვარი (kcal)',
+      proteinFloorG: 'ცილის მინიმუმი (გ)',
+      baselineKcal: 'საბაზისო წვა 97 კგ-ზე (kcal)',
+      goalWeightKg: 'მიზნობრივი წონა (კგ)',
+      adaptBaselineToggle: 'საბაზისო წვის ადაპტაცია წონაზე',
+      adaptBaselineSub: 'წონის კლებასთან ერთად ავტომატურად აკორექტირებს საბაზისო TDEE-ს (~12 კკალ/კგ).',
       appearanceTitle: 'ენა და თემა',
       language: 'ენა',
       theme: 'თემა',
@@ -467,7 +631,8 @@ export const T: Record<Lang, Translations> = {
     appTitle: 'Box Durability',
     offline: 'Offline',
     tabs: {
-      week: 'This Week',
+      week: 'Week',
+      food: 'Food',
       body: 'Body',
       settings: 'Settings',
     },
@@ -590,6 +755,78 @@ export const T: Record<Lang, Translations> = {
       waterBottle: '+500 ml',
       waterShaker: '+750 ml',
       waterUndo: '−250',
+      fuelBarLabel: 'Today Fuel',
+      fuelBarEven: 'Even day',
+      fuelBarOpen: 'Log →',
+    },
+    food: {
+      title: 'Calories & Protein',
+      intakeLabel: 'Calorie Intake',
+      proteinLabel: 'Protein Floor',
+      carbsShort: 'C',
+      fatShort: 'F',
+      ceilingLabel: 'Ceiling',
+      floorLabel: 'Floor',
+      floorHit: 'Floor hit!',
+      leftG: 'g left',
+      overBy: 'Over by',
+      ledgerTitle: 'Energy Balance & Deficit',
+      baseline: 'Baseline',
+      active: 'Active',
+      estTdee: 'Est. TDEE',
+      netDeficit: 'Deficit',
+      netSurplus: 'Surplus',
+      evenModeBadge: 'Even / Maintenance',
+      markEvenDay: 'Mark Even / Maintenance',
+      evenDayActive: 'Even Day (0 Deficit)',
+      evenDayHint: 'Unlogged or even days count as maintenance rather than distorting your weekly trend.',
+      underFuelTitle: 'High-Output Recovery Warning',
+      underFuelDesc: 'A 1,150+ kcal deficit on a boxing or 18k+ step day risks recovery crashes and late-night cravings. Patch with protein.',
+      quickCombosTitle: 'Quick Add',
+      morningAnchor: 'Morning Anchor (+368 kcal)',
+      morningAnchorSub: '50g Dry Oats + 275g Matsoni + Black Coffee',
+      proteinPatchTitle: 'Fast Protein Patches',
+      addFromLibrary: 'Food Library',
+      quickEstimate: 'Quick Estimate',
+      loggedMealsTitle: 'Logged Today',
+      noMealsYet: 'No foods logged yet (day defaults to even/maintenance).',
+      weeklyLedgerTitle: 'Rolling Weekly Ledger',
+      loggedDays: 'Logged Days',
+      avgIntake: 'Avg Intake',
+      avgProtein: 'Avg Protein',
+      proteinHits: 'Floor Hits',
+      rollingDeficit: 'Rolling Deficit',
+      estFatTrend: 'Est. Fat Trend',
+      libraryTitle: 'Offline Food Library',
+      searchPlaceholder: 'Search foods...',
+      catAll: 'All',
+      catStaples: 'Staples',
+      catGeorgian: 'Georgian',
+      catTreats: 'Treats',
+      catCustom: 'Custom',
+      newFoodBtn: '+ New Food',
+      amountLabel: 'Amount',
+      addBtn: 'Add',
+      editBtn: 'Edit',
+      deleteBtn: 'Delete',
+      createFoodTitle: 'Add Custom Food',
+      editFoodTitle: 'Edit Food Item',
+      foodNamePlaceholder: 'e.g. Subway Sandwich, Tuna, Rice...',
+      categoryLabel: 'Category',
+      servingAmountLabel: 'Typical Portion',
+      unitLabel: 'Unit',
+      per100gToggle: 'Entering label values per 100g/ml',
+      per100gHint: 'Enter per-100g nutrition label values — the app auto-calculates your serving.',
+      caloriesLabel: 'Calories (kcal)',
+      proteinGLabel: 'Protein (g)',
+      carbsGLabel: 'Carbs (g)',
+      fatGLabel: 'Fat (g)',
+      saveFoodBtn: 'Save to Library',
+      resetBuiltInBtn: 'Reset Default',
+      quickEstTitle: 'Quick Estimate (Restaurant / Range)',
+      quickEstNamePlaceholder: 'e.g. Subway 6-inch, Cafe lunch...',
+      saveToLibraryCheck: 'Also save to offline Food Library',
+      logEntryBtn: 'Log Meal',
     },
     sos: {
       title: 'Late-Night Craving SOS (9 PM+)',
@@ -659,6 +896,8 @@ export const T: Record<Lang, Translations> = {
       cravingsWon: 'Cravings Defeated',
       hydrationStreak: 'Hydration Streak',
       weekAvgWater: 'Avg Water / Day',
+      proteinStreak: 'Protein Floor Streak',
+      goalWeightLabel: 'Target Goal',
       currentLevel: 'Progression Level',
       weightHistory: 'Weight History',
       deleteEntry: 'Delete',
@@ -676,6 +915,13 @@ export const T: Record<Lang, Translations> = {
       progressionLevel: 'Home Progression Level',
       snackEquivToggle: 'Show Honest Snack Equivalents',
       snackEquivSub: 'Displays weekly calories burned in cookie packs & dark chocolate bars.',
+      nutritionTitle: 'Nutrition & Deficit Targets',
+      calorieCeiling: 'Daily Calorie Ceiling (kcal)',
+      proteinFloorG: 'Daily Protein Floor (g)',
+      baselineKcal: 'Baseline Reference at 97 kg (kcal)',
+      goalWeightKg: 'Goal Weight (kg)',
+      adaptBaselineToggle: 'Adapt Baseline to Weight',
+      adaptBaselineSub: 'Scales resting baseline automatically as weight drops (~12 kcal/kg).',
       appearanceTitle: 'Language & Theme',
       language: 'Language',
       theme: 'Theme',

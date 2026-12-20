@@ -1,12 +1,21 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Calendar, Moon, Scale, Settings } from 'lucide-react';
+import { Calendar, Moon, Scale, Settings, Utensils } from 'lucide-react';
 import { BodyTab } from './components/BodyTab';
 import { CravingSosModal } from './components/CravingSosModal';
+import { FoodTab } from './components/FoodTab';
 import { SettingsTab } from './components/SettingsTab';
 import { TimerSheet } from './components/TimerSheet';
 import { WeekTab } from './components/WeekTab';
+import { BUILTIN_FOOD_ID_SET } from './data/foods';
 import { T } from './i18n/translations';
-import { ActiveTimerConfig, AppSettings, AppState, DayLog, ProgressionLevel } from './types';
+import {
+  ActiveTimerConfig,
+  AppSettings,
+  AppState,
+  DayLog,
+  FoodItem,
+  ProgressionLevel,
+} from './types';
 import { getMondayIso, getTodayIso } from './utils/dates';
 import {
   requestNotificationPermission,
@@ -21,7 +30,7 @@ import {
   saveState,
 } from './utils/storage';
 
-type TabKey = 'week' | 'body' | 'settings';
+type TabKey = 'week' | 'food' | 'body' | 'settings';
 
 export const App: React.FC = () => {
   const [state, setState] = useState<AppState>(() => loadState());
@@ -194,6 +203,39 @@ export const App: React.FC = () => {
     handleUpdateSettings({ dismissedProgressionWeek: weekStartIso });
   };
 
+  const handleSaveCustomFood = (food: FoodItem) => {
+    setState((prev) => {
+      const rest = prev.customFoods.filter((f) => f.id !== food.id);
+      return {
+        ...prev,
+        customFoods: [food, ...rest],
+        hiddenBuiltInFoodIds: prev.hiddenBuiltInFoodIds.filter((id) => id !== food.id),
+      };
+    });
+  };
+
+  const handleDeleteFood = (foodId: string) => {
+    setState((prev) => {
+      const nextCustom = prev.customFoods.filter((f) => f.id !== foodId);
+      const nextHidden = BUILTIN_FOOD_ID_SET.has(foodId)
+        ? Array.from(new Set([...prev.hiddenBuiltInFoodIds, foodId]))
+        : prev.hiddenBuiltInFoodIds;
+      return {
+        ...prev,
+        customFoods: nextCustom,
+        hiddenBuiltInFoodIds: nextHidden,
+      };
+    });
+  };
+
+  const handleResetBuiltInFood = (foodId: string) => {
+    setState((prev) => ({
+      ...prev,
+      customFoods: prev.customFoods.filter((f) => f.id !== foodId),
+      hiddenBuiltInFoodIds: prev.hiddenBuiltInFoodIds.filter((id) => id !== foodId),
+    }));
+  };
+
   const handleQuickLogSosWater = () => {
     const monday = getMondayIso(new Date());
     const today = getTodayIso();
@@ -291,6 +333,17 @@ export const App: React.FC = () => {
             onDismissProgression={handleDismissProgression}
             onLaunchTimer={setActiveTimer}
             onOpenSos={() => setSosOpen(true)}
+            onOpenFoodTab={() => setActiveTab('food')}
+          />
+        )}
+
+        {activeTab === 'food' && (
+          <FoodTab
+            state={state}
+            onUpdateDayLog={handleUpdateDayLog}
+            onSaveCustomFood={handleSaveCustomFood}
+            onDeleteFood={handleDeleteFood}
+            onResetBuiltInFood={handleResetBuiltInFood}
           />
         )}
 
@@ -321,6 +374,15 @@ export const App: React.FC = () => {
         >
           <Calendar size={20} />
           <span>{t.tabs.week}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`nav-btn ${activeTab === 'food' ? 'active' : ''}`}
+          onClick={() => setActiveTab('food')}
+        >
+          <Utensils size={20} />
+          <span>{t.tabs.food}</span>
         </button>
 
         <button

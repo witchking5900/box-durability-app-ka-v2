@@ -18,6 +18,8 @@ export function createEmptyDayLog(dateIso: string, defaultBoxingMinutes: number)
     exerciseOverrides: {},
     walk: { steps: 0, km: 0, minutes: 0 },
     waterMl: 0,
+    foodEntries: [],
+    isEvenDay: false,
     sleepBy2330: false,
     noLateSnacks: false,
     cravingsDefeated: 0,
@@ -69,6 +71,11 @@ export function getDefaultState(): AppState {
     weighInReminderTime: '08:30',
     hydrationReminderEnabled: true,
     hydrationReminderTime: '15:00',
+    calorieTarget: 2100,
+    proteinFloor: 160,
+    baselineKcal: 2100,
+    adaptBaselineToWeight: true,
+    goalWeightKg: 75.0,
   };
 
   return {
@@ -84,6 +91,8 @@ export function getDefaultState(): AppState {
     weeks: {
       [monday]: createWeekCycle(monday, { settings }),
     },
+    customFoods: [],
+    hiddenBuiltInFoodIds: [],
   };
 }
 
@@ -95,6 +104,8 @@ function normalizeWeeks(weeks: Record<string, WeekCycle>): Record<string, WeekCy
       normalizedDays[dKey] = {
         ...dLog,
         waterMl: typeof dLog.waterMl === 'number' && dLog.waterMl >= 0 ? dLog.waterMl : 0,
+        foodEntries: Array.isArray(dLog.foodEntries) ? dLog.foodEntries : [],
+        isEvenDay: Boolean(dLog.isEvenDay),
       };
     }
     out[k] = { ...wk, days: normalizedDays };
@@ -144,6 +155,10 @@ export function loadState(): AppState {
         parsed.weeks && typeof parsed.weeks === 'object'
           ? normalizeWeeks(parsed.weeks)
           : defaults.weeks,
+      customFoods: Array.isArray(parsed.customFoods) ? parsed.customFoods : [],
+      hiddenBuiltInFoodIds: Array.isArray(parsed.hiddenBuiltInFoodIds)
+        ? parsed.hiddenBuiltInFoodIds
+        : [],
     };
 
     return ensureCurrentWeek(merged);
@@ -178,6 +193,10 @@ export function validateImportedState(rawJson: string): AppState | null {
         typeof parsed.weeks === 'object'
           ? normalizeWeeks(parsed.weeks)
           : defaults.weeks,
+      customFoods: Array.isArray(parsed.customFoods) ? parsed.customFoods : [],
+      hiddenBuiltInFoodIds: Array.isArray(parsed.hiddenBuiltInFoodIds)
+        ? parsed.hiddenBuiltInFoodIds
+        : [],
     };
     return ensureCurrentWeek(merged);
   } catch {
