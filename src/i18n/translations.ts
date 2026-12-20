@@ -159,6 +159,12 @@ export interface Translations {
     quickEstNamePlaceholder: string;
     saveToLibraryCheck: string;
     logEntryBtn: string;
+    addCategoryBtn: string;
+    newCategoryPlaceholder: string;
+    saveCategoryBtn: string;
+    renameCategoryBtn: string;
+    deleteCategoryBtn: string;
+    categoryEmptyHint: string;
   };
   sos: {
     title: string;
@@ -498,6 +504,12 @@ export const T: Record<Lang, Translations> = {
       quickEstNamePlaceholder: 'მაგ. Subway სენდვიჩი, ლანჩი...',
       saveToLibraryCheck: 'შეინახე საკვების ბაზაშიც',
       logEntryBtn: 'დღეში ჩაწერა',
+      addCategoryBtn: '+ კატეგორია',
+      newCategoryPlaceholder: 'მაგ. სასმელები, საუზმე, ფასტფუდი...',
+      saveCategoryBtn: 'დამატება',
+      renameCategoryBtn: 'გადარქმევა',
+      deleteCategoryBtn: 'წაშლა',
+      categoryEmptyHint: 'ამ კატეგორიაში საკვები ჯერ არ არის.',
     },
     sos: {
       title: 'ღამის სნექის SOS (21:00+)',
@@ -827,6 +839,12 @@ export const T: Record<Lang, Translations> = {
       quickEstNamePlaceholder: 'e.g. Subway 6-inch, Cafe lunch...',
       saveToLibraryCheck: 'Also save to offline Food Library',
       logEntryBtn: 'Log Meal',
+      addCategoryBtn: '+ Category',
+      newCategoryPlaceholder: 'e.g. Drinks, Breakfast, Fast Food...',
+      saveCategoryBtn: 'Add',
+      renameCategoryBtn: 'Rename',
+      deleteCategoryBtn: 'Delete',
+      categoryEmptyHint: 'No foods in this category yet.',
     },
     sos: {
       title: 'Late-Night Craving SOS (9 PM+)',

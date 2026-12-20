@@ -27,6 +27,7 @@ import {
 import { T } from '../i18n/translations';
 import {
   AppState,
+  CustomFoodCategory,
   DayLog,
   FoodCategory,
   FoodItem,
@@ -59,6 +60,9 @@ interface Props {
   onSaveCustomFood: (food: FoodItem) => void;
   onDeleteFood: (foodId: string) => void;
   onResetBuiltInFood: (foodId: string) => void;
+  onAddFoodCategory: (cat: CustomFoodCategory) => void;
+  onRenameFoodCategory: (catId: string, name: string) => void;
+  onDeleteFoodCategory: (catId: string) => void;
 }
 
 type CategoryFilter = 'all' | FoodCategory;
@@ -69,6 +73,9 @@ export const FoodTab: React.FC<Props> = ({
   onSaveCustomFood,
   onDeleteFood,
   onResetBuiltInFood,
+  onAddFoodCategory,
+  onRenameFoodCategory,
+  onDeleteFoodCategory,
 }) => {
   const lang = state.settings.lang;
   const t = T[lang];
@@ -132,6 +139,14 @@ export const FoodTab: React.FC<Props> = ({
   const [expandedFoodId, setExpandedFoodId] = useState<string | null>(null);
   const [scaleAmountDraft, setScaleAmountDraft] = useState<string>('');
 
+  // Custom Category inline creator / renamer state
+  const [addingCatInLib, setAddingCatInLib] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [renamingCatId, setRenamingCatId] = useState<string | null>(null);
+  const [renameCatDraft, setRenameCatDraft] = useState('');
+  const [addingCatInForm, setAddingCatInForm] = useState(false);
+  const [formNewCatName, setFormNewCatName] = useState('');
+
   // Create / Edit Food Form State
   const [editorMode, setEditorMode] = useState<'none' | 'create' | 'edit'>('none');
   const [editingFoodId, setEditingFoodId] = useState<string | null>(null);
@@ -153,6 +168,7 @@ export const FoodTab: React.FC<Props> = ({
   const [qCarbs, setQCarbs] = useState('');
   const [qFat, setQFat] = useState('');
   const [qSaveToLib, setQSaveToLib] = useState(false);
+  const [qCategory, setQCategory] = useState<FoodCategory>('custom');
 
   const mutateDay = (updater: (prev: DayLog) => DayLog) => {
     onUpdateDayLog(activeWeekKey, selectedDateIso, updater);
@@ -226,7 +242,9 @@ export const FoodTab: React.FC<Props> = ({
     setEditorMode('create');
     setEditingFoodId(null);
     setFName('');
-    setFCategory('custom');
+    setFCategory(catFilter !== 'all' ? catFilter : 'custom');
+    setAddingCatInForm(false);
+    setFormNewCatName('');
     setFServingAmt('100');
     setFUnit('g');
     setFPer100(false);
@@ -241,6 +259,8 @@ export const FoodTab: React.FC<Props> = ({
     setEditingFoodId(food.id);
     setFName(getFoodDisplayName(food, lang));
     setFCategory(food.category);
+    setAddingCatInForm(false);
+    setFormNewCatName('');
     setFServingAmt(String(food.servingAmount));
     setFUnit(food.unit);
     setFPer100(false);
@@ -302,7 +322,7 @@ export const FoodTab: React.FC<Props> = ({
     if (qSaveToLib) {
       const newFood: FoodItem = {
         id: createId('food'),
-        category: 'custom',
+        category: qCategory || 'custom',
         nameKa: cleanName,
         nameEn: cleanName,
         servingAmount: 1,
@@ -338,18 +358,41 @@ export const FoodTab: React.FC<Props> = ({
     setQCarbs('');
     setQFat('');
     setQSaveToLib(false);
+    setQCategory('custom');
     setQuickEstOpen(false);
   };
+
+  const handleCreateCategoryInLib = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newCatName.trim();
+    if (!clean) return;
+    const cat: CustomFoodCategory = { id: createId('cat'), name: clean };
+    onAddFoodCategory(cat);
+    setCatFilter(cat.id);
+    setNewCatName('');
+    setAddingCatInLib(false);
+  };
+
+  const handleCreateCategoryInForm = () => {
+    const clean = formNewCatName.trim();
+    if (!clean) return;
+    const cat: CustomFoodCategory = { id: createId('cat'), name: clean };
+    onAddFoodCategory(cat);
+    setFCategory(cat.id);
+    setFormNewCatName('');
+    setAddingCatInForm(false);
+  };
+
+  const activeCustomCategory = useMemo(
+    () => state.customFoodCategories.find((c) => c.id === catFilter) ?? null,
+    [state.customFoodCategories, catFilter]
+  );
 
   const filteredLibrary = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return foodLibrary.filter((item) => {
-      if (catFilter !== 'all') {
-        if (catFilter === 'custom') {
-          if (!item.isCustom && item.category !== 'custom') return false;
-        } else if (item.category !== catFilter) {
-          return false;
-        }
+      if (catFilter !== 'all' && item.category !== catFilter) {
+        return false;
       }
       if (!q) return true;
       return (
@@ -810,20 +853,137 @@ export const FoodTab: React.FC<Props> = ({
                       ['georgian', tf.catGeorgian],
                       ['treats', tf.catTreats],
                       ['custom', tf.catCustom],
+                      ...state.customFoodCategories.map((c) => [c.id, c.name] as [CategoryFilter, string]),
                     ] as [CategoryFilter, string][]
                   ).map(([cat, label]) => (
                     <button
                       key={cat}
                       type="button"
                       className={`cat-chip ${catFilter === cat ? 'active' : ''}`}
-                      onClick={() => setCatFilter(cat)}
+                      onClick={() => {
+                        setCatFilter(cat);
+                        setRenamingCatId(null);
+                      }}
                     >
                       {label}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    className={`cat-chip add-cat-chip ${addingCatInLib ? 'active' : ''}`}
+                    onClick={() => {
+                      setAddingCatInLib((v) => !v);
+                      setNewCatName('');
+                    }}
+                  >
+                    {tf.addCategoryBtn}
+                  </button>
                 </div>
 
+                {addingCatInLib && (
+                  <form className="inline-cat-bar" onSubmit={handleCreateCategoryInLib}>
+                    <input
+                      type="text"
+                      className="text-input"
+                      placeholder={tf.newCategoryPlaceholder}
+                      value={newCatName}
+                      onChange={(e) => setNewCatName(e.target.value)}
+                      autoFocus
+                    />
+                    <button
+                      type="submit"
+                      className="btn primary small-btn"
+                      disabled={!newCatName.trim()}
+                    >
+                      {tf.saveCategoryBtn}
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={() => setAddingCatInLib(false)}
+                      aria-label={t.week.cancel}
+                    >
+                      <X size={16} />
+                    </button>
+                  </form>
+                )}
+
+                {activeCustomCategory && !addingCatInLib && (
+                  <div className="cat-manage-bar">
+                    {renamingCatId === activeCustomCategory.id ? (
+                      <form
+                        className="inline-cat-bar"
+                        style={{ flex: 1, margin: 0 }}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (renameCatDraft.trim()) {
+                            onRenameFoodCategory(activeCustomCategory.id, renameCatDraft.trim());
+                            setRenamingCatId(null);
+                          }
+                        }}
+                      >
+                        <input
+                          type="text"
+                          className="text-input"
+                          value={renameCatDraft}
+                          onChange={(e) => setRenameCatDraft(e.target.value)}
+                          autoFocus
+                        />
+                        <button type="submit" className="btn success-btn small-btn">
+                          <Check size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={() => setRenamingCatId(null)}
+                        >
+                          <X size={15} />
+                        </button>
+                      </form>
+                    ) : (
+                      <>
+                        <span className="small strong-text">{activeCustomCategory.name}</span>
+                        <div className="row-gap-sm">
+                          <button
+                            type="button"
+                            className="compact-btn"
+                            onClick={() => {
+                              setRenamingCatId(activeCustomCategory.id);
+                              setRenameCatDraft(activeCustomCategory.name);
+                            }}
+                          >
+                            <Pencil size={13} /> {tf.renameCategoryBtn}
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn danger"
+                            onClick={() => {
+                              onDeleteFoodCategory(activeCustomCategory.id);
+                              setCatFilter('all');
+                            }}
+                            aria-label={tf.deleteCategoryBtn}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+
                 <div className="food-lib-list">
+                  {filteredLibrary.length === 0 && (
+                    <div className="cat-empty-box">
+                      <div className="small muted">{tf.categoryEmptyHint}</div>
+                      <button
+                        type="button"
+                        className="btn primary small-btn"
+                        onClick={openCreateEditor}
+                      >
+                        {tf.newFoodBtn}
+                      </button>
+                    </div>
+                  )}
                   {filteredLibrary.map((food) => {
                     const isOpen = expandedFoodId === food.id;
                     const parsedAmt = parseFloat(scaleAmountDraft.replace(',', '.'));
@@ -977,19 +1137,37 @@ export const FoodTab: React.FC<Props> = ({
                 </label>
 
                 <div className="settings-grid-2">
-                  <label className="mini-field">
+                  <div className="mini-field">
                     <span className="small muted">{tf.categoryLabel}</span>
-                    <select
-                      className="text-input"
-                      value={fCategory}
-                      onChange={(e) => setFCategory(e.target.value as FoodCategory)}
-                    >
-                      <option value="custom">{tf.catCustom}</option>
-                      <option value="staples">{tf.catStaples}</option>
-                      <option value="georgian">{tf.catGeorgian}</option>
-                      <option value="treats">{tf.catTreats}</option>
-                    </select>
-                  </label>
+                    <div className="select-with-add">
+                      <select
+                        className="text-input"
+                        value={fCategory}
+                        onChange={(e) => setFCategory(e.target.value)}
+                      >
+                        <option value="custom">{tf.catCustom}</option>
+                        <option value="staples">{tf.catStaples}</option>
+                        <option value="georgian">{tf.catGeorgian}</option>
+                        <option value="treats">{tf.catTreats}</option>
+                        {state.customFoodCategories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => {
+                          setAddingCatInForm((v) => !v);
+                          setFormNewCatName('');
+                        }}
+                        aria-label={tf.addCategoryBtn}
+                      >
+                        <Plus size={16} />
+                      </button>
+                    </div>
+                  </div>
                   <label className="mini-field">
                     <span className="small muted">{tf.unitLabel}</span>
                     <select
@@ -1003,6 +1181,26 @@ export const FoodTab: React.FC<Props> = ({
                     </select>
                   </label>
                 </div>
+
+                {addingCatInForm && (
+                  <div className="inline-cat-bar">
+                    <input
+                      type="text"
+                      className="text-input"
+                      placeholder={tf.newCategoryPlaceholder}
+                      value={formNewCatName}
+                      onChange={(e) => setFormNewCatName(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="btn primary small-btn"
+                      disabled={!formNewCatName.trim()}
+                      onClick={handleCreateCategoryInForm}
+                    >
+                      {tf.saveCategoryBtn}
+                    </button>
+                  </div>
+                )}
 
                 <label className="mini-field">
                   <span className="small muted">
@@ -1192,6 +1390,27 @@ export const FoodTab: React.FC<Props> = ({
                   onChange={(e) => setQSaveToLib(e.target.checked)}
                 />
               </label>
+
+              {qSaveToLib && (
+                <label className="mini-field">
+                  <span className="small muted">{tf.categoryLabel}</span>
+                  <select
+                    className="text-input"
+                    value={qCategory}
+                    onChange={(e) => setQCategory(e.target.value)}
+                  >
+                    <option value="custom">{tf.catCustom}</option>
+                    <option value="staples">{tf.catStaples}</option>
+                    <option value="georgian">{tf.catGeorgian}</option>
+                    <option value="treats">{tf.catTreats}</option>
+                    {state.customFoodCategories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
 
               <div className="modal-actions">
                 <button

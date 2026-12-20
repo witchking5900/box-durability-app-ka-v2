@@ -1,4 +1,4 @@
-import { AppState, DayLog, WeekCycle } from '../types';
+import { AppState, CustomFoodCategory, DayLog, WeekCycle } from '../types';
 import { getMondayIso, getTodayIso } from './dates';
 import { buildWeekRoles } from './schedule';
 
@@ -93,7 +93,30 @@ export function getDefaultState(): AppState {
     },
     customFoods: [],
     hiddenBuiltInFoodIds: [],
+    customFoodCategories: [],
   };
+}
+
+function normalizeCategories(raw: unknown): CustomFoodCategory[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: CustomFoodCategory[] = [];
+  for (const item of raw) {
+    if (
+      item &&
+      typeof item === 'object' &&
+      typeof (item as CustomFoodCategory).id === 'string' &&
+      typeof (item as CustomFoodCategory).name === 'string'
+    ) {
+      const id = (item as CustomFoodCategory).id.trim();
+      const name = (item as CustomFoodCategory).name.trim();
+      if (id && name && !seen.has(id)) {
+        seen.add(id);
+        out.push({ id, name });
+      }
+    }
+  }
+  return out;
 }
 
 function normalizeWeeks(weeks: Record<string, WeekCycle>): Record<string, WeekCycle> {
@@ -159,6 +182,7 @@ export function loadState(): AppState {
       hiddenBuiltInFoodIds: Array.isArray(parsed.hiddenBuiltInFoodIds)
         ? parsed.hiddenBuiltInFoodIds
         : [],
+      customFoodCategories: normalizeCategories(parsed.customFoodCategories),
     };
 
     return ensureCurrentWeek(merged);
@@ -197,6 +221,7 @@ export function validateImportedState(rawJson: string): AppState | null {
       hiddenBuiltInFoodIds: Array.isArray(parsed.hiddenBuiltInFoodIds)
         ? parsed.hiddenBuiltInFoodIds
         : [],
+      customFoodCategories: normalizeCategories(parsed.customFoodCategories),
     };
     return ensureCurrentWeek(merged);
   } catch {

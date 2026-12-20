@@ -12,6 +12,7 @@ import {
   ActiveTimerConfig,
   AppSettings,
   AppState,
+  CustomFoodCategory,
   DayLog,
   FoodItem,
   ProgressionLevel,
@@ -236,6 +237,34 @@ export const App: React.FC = () => {
     }));
   };
 
+  const handleAddFoodCategory = (cat: CustomFoodCategory) => {
+    setState((prev) => ({
+      ...prev,
+      customFoodCategories: [...prev.customFoodCategories, cat],
+    }));
+  };
+
+  const handleRenameFoodCategory = (catId: string, name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    setState((prev) => ({
+      ...prev,
+      customFoodCategories: prev.customFoodCategories.map((c) =>
+        c.id === catId ? { ...c, name: clean } : c
+      ),
+    }));
+  };
+
+  const handleDeleteFoodCategory = (catId: string) => {
+    setState((prev) => ({
+      ...prev,
+      customFoodCategories: prev.customFoodCategories.filter((c) => c.id !== catId),
+      customFoods: prev.customFoods.map((f) =>
+        f.category === catId ? { ...f, category: 'custom' } : f
+      ),
+    }));
+  };
+
   const handleQuickLogSosWater = () => {
     const monday = getMondayIso(new Date());
     const today = getTodayIso();
@@ -344,6 +373,9 @@ export const App: React.FC = () => {
             onSaveCustomFood={handleSaveCustomFood}
             onDeleteFood={handleDeleteFood}
             onResetBuiltInFood={handleResetBuiltInFood}
+            onAddFoodCategory={handleAddFoodCategory}
+            onRenameFoodCategory={handleRenameFoodCategory}
+            onDeleteFoodCategory={handleDeleteFoodCategory}
           />
         )}
 

@@ -65,8 +65,14 @@ export interface WalkLog {
   minutes: number;
 }
 
-export type FoodCategory = 'staples' | 'georgian' | 'treats' | 'custom';
+export type BuiltInFoodCategory = 'staples' | 'georgian' | 'treats' | 'custom';
+export type FoodCategory = string;
 export type FoodUnit = 'g' | 'ml' | 'pc';
+
+export interface CustomFoodCategory {
+  id: string;
+  name: string;
+}
 
 export interface FoodItem {
   id: string;
@@ -159,6 +165,7 @@ export interface AppState {
   weeks: Record<string, WeekCycle>; // keyed by Monday YYYY-MM-DD
   customFoods: FoodItem[];
   hiddenBuiltInFoodIds: string[];
+  customFoodCategories: CustomFoodCategory[];
 }
 
 export interface TimerStage {
