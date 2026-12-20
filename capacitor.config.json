@@ -1,0 +1,8 @@
+{
+  "appId": "com.boxdurability.tracker",
+  "appName": "კრივის რეჟიმი",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}
