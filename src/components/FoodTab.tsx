@@ -1,10 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronLeft,
   ChevronRight,
   Coffee,
+  Copy,
   Flame,
+  Layers,
   Pencil,
   Plus,
   RotateCcw,
@@ -30,6 +32,8 @@ import {
   CustomFoodCategory,
   DayLog,
   FoodCategory,
+  FoodCombo,
+  FoodComboItem,
   FoodItem,
   FoodLogEntry,
   FoodUnit,
@@ -47,6 +51,7 @@ import {
   getMondayIso,
   getTodayIso,
   getWeekDates,
+  parseIsoDate,
 } from '../utils/dates';
 import { createEmptyDayLog, createId } from '../utils/storage';
 
@@ -63,9 +68,16 @@ interface Props {
   onAddFoodCategory: (cat: CustomFoodCategory) => void;
   onRenameFoodCategory: (catId: string, name: string) => void;
   onDeleteFoodCategory: (catId: string) => void;
+  onSaveCombo: (combo: FoodCombo) => void;
+  onDeleteCombo: (comboId: string) => void;
 }
 
 type CategoryFilter = 'all' | FoodCategory;
+
+interface ToastState {
+  message: string;
+  undoIds?: string[];
+}
 
 export const FoodTab: React.FC<Props> = ({
   state,
@@ -76,6 +88,8 @@ export const FoodTab: React.FC<Props> = ({
   onAddFoodCategory,
   onRenameFoodCategory,
   onDeleteFoodCategory,
+  onSaveCombo,
+  onDeleteCombo,
 }) => {
   const lang = state.settings.lang;
   const t = T[lang];
@@ -132,12 +146,86 @@ export const FoodTab: React.FC<Props> = ({
     [state.customFoods, state.hiddenBuiltInFoodIds]
   );
 
+  // Top 5 most-logged foods across all weeks
+  const frequentFoods = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const wk of Object.values(state.weeks)) {
+      for (const d of Object.values(wk.days)) {
+        for (const entry of d.foodEntries || []) {
+          if (entry.foodId) {
+            counts.set(entry.foodId, (counts.get(entry.foodId) ?? 0) + 1);
+          }
+        }
+      }
+    }
+    const libMap = new Map(foodLibrary.map((f) => [f.id, f]));
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([id]) => libMap.get(id))
+      .filter((item): item is FoodItem => Boolean(item))
+      .slice(0, 5);
+  }, [state.weeks, foodLibrary]);
+
+  // Yesterday's logged meals (works across Monday boundaries)
+  const yesterdayEntries = useMemo(() => {
+    const yIso = addDaysIso(selectedDateIso, -1);
+    const yWeekKey = getMondayIso(parseIsoDate(yIso));
+    return state.weeks[yWeekKey]?.days?.[yIso]?.foodEntries ?? [];
+  }, [state.weeks, selectedDateIso]);
+
+  const yesterdayTotalKcal = useMemo(
+    () => Math.round(yesterdayEntries.reduce((s, e) => s + e.kcal, 0)),
+    [yesterdayEntries]
+  );
+
+  // Footer Confirmation Toast (visible over modals & bottom nav)
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = (message: string, undoIds?: string[]) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToast({ message, undoIds });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 3400);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
   // Library Modal State
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [catFilter, setCatFilter] = useState<CategoryFilter>('all');
   const [expandedFoodId, setExpandedFoodId] = useState<string | null>(null);
   const [scaleAmountDraft, setScaleAmountDraft] = useState<string>('');
+
+  // Per-100g Actual Portion Prompt Modal
+  const [portionPromptFood, setPortionPromptFood] = useState<FoodItem | null>(null);
+  const [portionPromptAmount, setPortionPromptAmount] = useState<string>('');
+
+  // Tap-to-Edit Logged Meal Modal
+  const [editingEntry, setEditingEntry] = useState<FoodLogEntry | null>(null);
+  const [editAmt, setEditAmt] = useState('');
+  const [editKcal, setEditKcal] = useState('');
+  const [editProt, setEditProt] = useState('');
+  const [editCarbs, setEditCarbs] = useState('');
+  const [editFat, setEditFat] = useState('');
+
+  // Custom Combo Builder Modal
+  const [comboModalOpen, setComboModalOpen] = useState(false);
+  const [comboName, setComboName] = useState('');
+  const [comboItems, setComboItems] = useState<FoodComboItem[]>([]);
+  const [comboPickFoodId, setComboPickFoodId] = useState<string>('');
+  const [comboPickAmount, setComboPickAmount] = useState<string>('');
 
   // Custom Category inline creator / renamer state
   const [addingCatInLib, setAddingCatInLib] = useState(false);
@@ -170,17 +258,57 @@ export const FoodTab: React.FC<Props> = ({
   const [qSaveToLib, setQSaveToLib] = useState(false);
   const [qCategory, setQCategory] = useState<FoodCategory>('custom');
 
+  const unitText = (u: FoodUnit) =>
+    u === 'ml'
+      ? lang === 'ka'
+        ? 'მლ'
+        : 'ml'
+      : u === 'pc'
+      ? lang === 'ka'
+        ? 'ც.'
+        : 'pc'
+      : lang === 'ka'
+      ? 'გ'
+      : 'g';
+
   const mutateDay = (updater: (prev: DayLog) => DayLog) => {
     onUpdateDayLog(activeWeekKey, selectedDateIso, updater);
   };
 
-  const addFoodEntries = (entries: FoodLogEntry[]) => {
+  const addFoodEntries = (entries: FoodLogEntry[], toastLabel?: string) => {
     if (entries.length === 0) return;
     mutateDay((prev) => ({
       ...prev,
       isEvenDay: false,
       foodEntries: [...prev.foodEntries, ...entries],
     }));
+
+    const totalKcal = Math.round(entries.reduce((s, e) => s + e.kcal, 0));
+    const undoIds = entries.map((e) => e.id);
+    if (toastLabel) {
+      showToast(`${toastLabel} (${totalKcal} kcal) ${tf.addedToastSuffix}`, undoIds);
+    } else if (entries.length === 1) {
+      const e = entries[0];
+      showToast(
+        `${e.name} (${e.amount} ${unitText(e.unit)} • ${e.kcal} kcal) ${tf.addedToastSuffix}`,
+        undoIds
+      );
+    } else {
+      showToast(`${entries.length} • ${totalKcal} kcal ${tf.addedToastSuffix}`, undoIds);
+    }
+  };
+
+  const handleUndoToast = () => {
+    if (!toast?.undoIds?.length) {
+      setToast(null);
+      return;
+    }
+    const removeSet = new Set(toast.undoIds);
+    mutateDay((prev) => ({
+      ...prev,
+      foodEntries: prev.foodEntries.filter((e) => !removeSet.has(e.id)),
+    }));
+    setToast(null);
   };
 
   const handleLogFoodItem = (food: FoodItem, customAmount?: number) => {
@@ -199,6 +327,26 @@ export const FoodTab: React.FC<Props> = ({
       loggedAt: Date.now(),
     };
     addFoodEntries([entry]);
+  };
+
+  // Triggered when tapping "+" on a food or tapping a Frequent chip
+  const handleQuickTapFood = (food: FoodItem) => {
+    if (food.askPortionOnAdd) {
+      setPortionPromptFood(food);
+      setPortionPromptAmount('');
+      return;
+    }
+    handleLogFoodItem(food);
+  };
+
+  const handleSubmitPortionPrompt = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!portionPromptFood) return;
+    const parsed = parseFloat(portionPromptAmount.replace(',', '.'));
+    if (!Number.isFinite(parsed) || parsed <= 0) return;
+    handleLogFoodItem(portionPromptFood, parsed);
+    setPortionPromptFood(null);
+    setPortionPromptAmount('');
   };
 
   const handleLogMorningAnchor = () => {
@@ -222,7 +370,35 @@ export const FoodTab: React.FC<Props> = ({
         loggedAt: now + idx,
       });
     });
-    addFoodEntries(entries);
+    addFoodEntries(entries, lang === 'ka' ? 'დილის საბაზისო' : 'Morning Anchor');
+  };
+
+  const handleLogSavedCombo = (combo: FoodCombo) => {
+    const now = Date.now();
+    const entries: FoodLogEntry[] = combo.items.map((it, idx) => ({
+      id: createId(`cmb${idx}`),
+      foodId: it.foodId,
+      name: it.name,
+      amount: it.amount,
+      unit: it.unit,
+      kcal: it.kcal,
+      protein: it.protein,
+      carbs: it.carbs,
+      fat: it.fat,
+      loggedAt: now + idx,
+    }));
+    addFoodEntries(entries, combo.name);
+  };
+
+  const handleCopyYesterday = () => {
+    if (yesterdayEntries.length === 0) return;
+    const now = Date.now();
+    const cloned: FoodLogEntry[] = yesterdayEntries.map((e, idx) => ({
+      ...e,
+      id: createId(`cp${idx}`),
+      loggedAt: now + idx,
+    }));
+    addFoodEntries(cloned, tf.copyYesterdayBtn);
   };
 
   const handleLogProteinPatch = (foodId: 'bio_skyr' | 'cottage_cheese') => {
@@ -238,6 +414,126 @@ export const FoodTab: React.FC<Props> = ({
     }));
   };
 
+  // Tap-to-Edit Logged Meal handlers
+  const openEditMealModal = (entry: FoodLogEntry) => {
+    setEditingEntry(entry);
+    setEditAmt(String(entry.amount));
+    setEditKcal(String(entry.kcal));
+    setEditProt(String(entry.protein));
+    setEditCarbs(String(entry.carbs));
+    setEditFat(String(entry.fat));
+  };
+
+  const handleEditAmtChange = (val: string) => {
+    setEditAmt(val);
+    if (!editingEntry) return;
+    const nextAmt = parseFloat(val.replace(',', '.'));
+    if (!Number.isFinite(nextAmt) || nextAmt <= 0) return;
+
+    const linkedFood = editingEntry.foodId
+      ? foodLibrary.find((f) => f.id === editingEntry.foodId)
+      : undefined;
+
+    if (linkedFood) {
+      const scaled = scaleFoodMacros(linkedFood, nextAmt);
+      setEditKcal(String(scaled.kcal));
+      setEditProt(String(scaled.protein));
+      setEditCarbs(String(scaled.carbs));
+      setEditFat(String(scaled.fat));
+    } else if (editingEntry.amount > 0) {
+      const ratio = nextAmt / editingEntry.amount;
+      setEditKcal(String(Math.round(editingEntry.kcal * ratio)));
+      setEditProt(String(Number((editingEntry.protein * ratio).toFixed(1))));
+      setEditCarbs(String(Number((editingEntry.carbs * ratio).toFixed(1))));
+      setEditFat(String(Number((editingEntry.fat * ratio).toFixed(1))));
+    }
+  };
+
+  const handleSaveEditedMeal = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingEntry) return;
+    const amt = parseFloat(editAmt.replace(',', '.'));
+    const kcal = parseFloat(editKcal.replace(',', '.'));
+    const protein = parseFloat(editProt.replace(',', '.')) || 0;
+    const carbs = parseFloat(editCarbs.replace(',', '.')) || 0;
+    const fat = parseFloat(editFat.replace(',', '.')) || 0;
+    if (!Number.isFinite(amt) || amt <= 0 || !Number.isFinite(kcal) || kcal < 0) return;
+
+    const updated: FoodLogEntry = {
+      ...editingEntry,
+      amount: Number(amt.toFixed(1)),
+      kcal: Math.round(kcal),
+      protein: Number(protein.toFixed(1)),
+      carbs: Number(carbs.toFixed(1)),
+      fat: Number(fat.toFixed(1)),
+    };
+
+    mutateDay((prev) => ({
+      ...prev,
+      foodEntries: prev.foodEntries.map((it) => (it.id === updated.id ? updated : it)),
+    }));
+    showToast(
+      `${updated.name} (${updated.amount} ${unitText(updated.unit)} • ${updated.kcal} kcal) ${tf.updatedToastSuffix}`
+    );
+    setEditingEntry(null);
+  };
+
+  // Combo Builder Modal handlers
+  const openComboBuilder = () => {
+    setComboName('');
+    setComboItems(
+      dayLog.foodEntries.map((e) => ({
+        foodId: e.foodId,
+        name: e.name,
+        amount: e.amount,
+        unit: e.unit,
+        kcal: e.kcal,
+        protein: e.protein,
+        carbs: e.carbs,
+        fat: e.fat,
+      }))
+    );
+    const firstFood = foodLibrary[0];
+    setComboPickFoodId(firstFood?.id ?? '');
+    setComboPickAmount(firstFood ? String(firstFood.servingAmount) : '100');
+    setComboModalOpen(true);
+  };
+
+  const handleAddFoodToComboDraft = () => {
+    const food = foodLibrary.find((f) => f.id === comboPickFoodId);
+    if (!food) return;
+    const parsedAmt = parseFloat(comboPickAmount.replace(',', '.'));
+    const amt = Number.isFinite(parsedAmt) && parsedAmt > 0 ? parsedAmt : food.servingAmount;
+    const scaled = scaleFoodMacros(food, amt);
+    setComboItems((prev) => [
+      ...prev,
+      {
+        foodId: food.id,
+        name: getFoodDisplayName(food, lang),
+        amount: Number(amt.toFixed(1)),
+        unit: food.unit,
+        kcal: scaled.kcal,
+        protein: scaled.protein,
+        carbs: scaled.carbs,
+        fat: scaled.fat,
+      },
+    ]);
+  };
+
+  const handleSaveComboForm = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = comboName.trim();
+    if (!clean || comboItems.length === 0) return;
+    onSaveCombo({
+      id: createId('combo'),
+      name: clean,
+      items: comboItems,
+    });
+    setComboModalOpen(false);
+    showToast(`${clean} ${tf.addedToastSuffix}`);
+  };
+
+  // Create / Edit Food Form handlers
   const openCreateEditor = () => {
     setEditorMode('create');
     setEditingFoodId(null);
@@ -263,7 +559,7 @@ export const FoodTab: React.FC<Props> = ({
     setFormNewCatName('');
     setFServingAmt(String(food.servingAmount));
     setFUnit(food.unit);
-    setFPer100(false);
+    setFPer100(Boolean(food.askPortionOnAdd));
     setFKcal(String(food.kcal));
     setFProtein(String(food.protein));
     setFCarbs(String(food.carbs));
@@ -273,17 +569,23 @@ export const FoodTab: React.FC<Props> = ({
   const handleSaveFoodForm = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = fName.trim();
-    const servingAmt = parseFloat(fServingAmt.replace(',', '.'));
+    const isPer100Mode = fPer100 && fUnit !== 'pc';
+    const servingAmt = isPer100Mode ? 100 : parseFloat(fServingAmt.replace(',', '.'));
     const rawKcal = parseFloat(fKcal.replace(',', '.'));
     const rawProt = parseFloat(fProtein.replace(',', '.')) || 0;
     const rawCarbs = parseFloat(fCarbs.replace(',', '.')) || 0;
     const rawFat = parseFloat(fFat.replace(',', '.')) || 0;
 
-    if (!cleanName || !Number.isFinite(servingAmt) || servingAmt <= 0 || !Number.isFinite(rawKcal) || rawKcal < 0) {
+    if (
+      !cleanName ||
+      !Number.isFinite(servingAmt) ||
+      servingAmt <= 0 ||
+      !Number.isFinite(rawKcal) ||
+      rawKcal < 0
+    ) {
       return;
     }
 
-    const factor = fPer100 && fUnit !== 'pc' ? servingAmt / 100 : 1;
     const existingBuiltIn = editingFoodId
       ? BUILTIN_FOODS.find((b) => b.id === editingFoodId)
       : undefined;
@@ -295,11 +597,12 @@ export const FoodTab: React.FC<Props> = ({
       nameEn: lang === 'en' ? cleanName : existingBuiltIn?.nameEn ?? cleanName,
       servingAmount: Number(servingAmt.toFixed(1)),
       unit: fUnit,
-      kcal: Math.round(rawKcal * factor),
-      protein: Number((rawProt * factor).toFixed(1)),
-      carbs: Number((rawCarbs * factor).toFixed(1)),
-      fat: Number((rawFat * factor).toFixed(1)),
+      kcal: Math.round(rawKcal),
+      protein: Number(rawProt.toFixed(1)),
+      carbs: Number(rawCarbs.toFixed(1)),
+      fat: Number(rawFat.toFixed(1)),
       isCustom: !existingBuiltIn,
+      askPortionOnAdd: isPer100Mode,
     };
 
     onSaveCustomFood(item);
@@ -401,19 +704,6 @@ export const FoodTab: React.FC<Props> = ({
     });
   }, [foodLibrary, searchQuery, catFilter]);
 
-  const unitText = (u: FoodUnit) =>
-    u === 'ml'
-      ? lang === 'ka'
-        ? 'მლ'
-        : 'ml'
-      : u === 'pc'
-      ? lang === 'ka'
-        ? 'ც.'
-        : 'pc'
-      : lang === 'ka'
-      ? 'გ'
-      : 'g';
-
   const kcalPct = Math.min(
     100,
     Math.round((dayNutrition.intakeKcal / Math.max(1, state.settings.calorieTarget)) * 100)
@@ -424,6 +714,19 @@ export const FoodTab: React.FC<Props> = ({
     100,
     Math.round((dayNutrition.protein / Math.max(1, state.settings.proteinFloor)) * 100)
   );
+
+  const portionPromptParsed = parseFloat(portionPromptAmount.replace(',', '.'));
+  const portionPromptValid = Number.isFinite(portionPromptParsed) && portionPromptParsed > 0;
+  const portionPromptPreview =
+    portionPromptFood && portionPromptValid
+      ? scaleFoodMacros(portionPromptFood, portionPromptParsed)
+      : null;
+
+  const comboTotals = useMemo(() => {
+    const kcal = Math.round(comboItems.reduce((s, i) => s + i.kcal, 0));
+    const protein = Number(comboItems.reduce((s, i) => s + i.protein, 0).toFixed(1));
+    return { kcal, protein };
+  }, [comboItems]);
 
   return (
     <div className="tab-content">
@@ -635,13 +938,16 @@ export const FoodTab: React.FC<Props> = ({
         )}
       </div>
 
-      {/* Quick Combos, Protein Patches & Add Buttons */}
+      {/* Quick Combos, Copy Yesterday, Protein Patches & Add Buttons */}
       <div className="card">
         <div className="card-header-row" style={{ marginBottom: 10 }}>
           <div className="row-gap-sm">
             <Zap size={17} className="accent-amber" />
             <h3 className="card-title">{tf.quickCombosTitle}</h3>
           </div>
+          <button type="button" className="compact-btn" onClick={openComboBuilder}>
+            <Layers size={13} /> {tf.newComboBtn}
+          </button>
         </div>
 
         <div className="food-primary-actions">
@@ -665,6 +971,21 @@ export const FoodTab: React.FC<Props> = ({
           </button>
         </div>
 
+        {/* Copy Yesterday Button */}
+        <button
+          type="button"
+          className="copy-yesterday-btn"
+          disabled={yesterdayEntries.length === 0}
+          onClick={handleCopyYesterday}
+        >
+          <Copy size={15} />
+          <span>
+            {yesterdayEntries.length > 0
+              ? `${tf.copyYesterdayBtn} (${yesterdayEntries.length} • ${yesterdayTotalKcal} kcal)`
+              : tf.copyYesterdayEmpty}
+          </span>
+        </button>
+
         {/* 1-Tap Morning Anchor Combo */}
         <button
           type="button"
@@ -678,6 +999,42 @@ export const FoodTab: React.FC<Props> = ({
           </div>
           <span className="pill pill-amber">+17g P</span>
         </button>
+
+        {/* User's Saved Custom Combos */}
+        {state.savedCombos.length > 0 && (
+          <div className="saved-combos-stack">
+            {state.savedCombos.map((combo) => {
+              const cKcal = Math.round(combo.items.reduce((s, it) => s + it.kcal, 0));
+              const cProt = Number(combo.items.reduce((s, it) => s + it.protein, 0).toFixed(1));
+              return (
+                <div key={combo.id} className="saved-combo-row">
+                  <button
+                    type="button"
+                    className="saved-combo-main"
+                    onClick={() => handleLogSavedCombo(combo)}
+                  >
+                    <Layers size={16} className="accent-info" />
+                    <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+                      <div className="strong-text small">{combo.name}</div>
+                      <div className="small muted">
+                        {combo.items.length} • {cKcal} kcal
+                      </div>
+                    </div>
+                    <span className="pill pill-success">+{cProt}g P</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn danger"
+                    onClick={() => onDeleteCombo(combo.id)}
+                    aria-label={tf.deleteBtn}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {/* Smart Fast Protein Patches when below protein floor */}
         {!dayNutrition.proteinHit && (
@@ -705,9 +1062,9 @@ export const FoodTab: React.FC<Props> = ({
         )}
       </div>
 
-      {/* Logged Foods for Selected Day */}
+      {/* Logged Foods for Selected Day (Tap any meal to edit grams/macros) */}
       <div className="card">
-        <div className="card-header-row" style={{ marginBottom: 8 }}>
+        <div className="card-header-row" style={{ marginBottom: 4 }}>
           <h3 className="card-title">{tf.loggedMealsTitle}</h3>
           <span className="small muted">
             {dayLog.foodEntries.length} • {dayNutrition.intakeKcal} kcal
@@ -719,29 +1076,48 @@ export const FoodTab: React.FC<Props> = ({
             {tf.noMealsYet}
           </p>
         ) : (
-          <div className="meal-log-list">
-            {dayLog.foodEntries.map((entry) => (
-              <div key={entry.id} className="meal-log-row">
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="strong-text small">{entry.name}</div>
-                  <div className="small muted">
-                    {entry.amount} {unitText(entry.unit)} •{' '}
-                    <strong style={{ color: 'var(--text)' }}>{entry.kcal} kcal</strong> •{' '}
-                    <span className="accent-success">{entry.protein}g P</span> / {entry.carbs}g C /{' '}
-                    {entry.fat}g F
+          <>
+            <div className="small muted" style={{ marginBottom: 8 }}>
+              {tf.tapToEditHint}
+            </div>
+            <div className="meal-log-list">
+              {dayLog.foodEntries.map((entry) => (
+                <div key={entry.id} className="meal-log-row">
+                  <button
+                    type="button"
+                    className="meal-log-tap"
+                    onClick={() => openEditMealModal(entry)}
+                  >
+                    <div className="strong-text small">{entry.name}</div>
+                    <div className="small muted">
+                      {entry.amount} {unitText(entry.unit)} •{' '}
+                      <strong style={{ color: 'var(--text)' }}>{entry.kcal} kcal</strong> •{' '}
+                      <span className="accent-success">{entry.protein}g P</span> / {entry.carbs}g C /{' '}
+                      {entry.fat}g F
+                    </div>
+                  </button>
+                  <div className="row-gap-sm">
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={() => openEditMealModal(entry)}
+                      aria-label={tf.editBtn}
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn danger"
+                      onClick={() => handleDeleteEntry(entry.id)}
+                      aria-label={tf.deleteBtn}
+                    >
+                      <Trash2 size={15} />
+                    </button>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="icon-btn danger"
-                  onClick={() => handleDeleteEntry(entry.id)}
-                  aria-label={tf.deleteBtn}
-                >
-                  <Trash2 size={15} />
-                </button>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          </>
         )}
       </div>
 
@@ -853,7 +1229,9 @@ export const FoodTab: React.FC<Props> = ({
                       ['georgian', tf.catGeorgian],
                       ['treats', tf.catTreats],
                       ['custom', tf.catCustom],
-                      ...state.customFoodCategories.map((c) => [c.id, c.name] as [CategoryFilter, string]),
+                      ...state.customFoodCategories.map(
+                        (c) => [c.id, c.name] as [CategoryFilter, string]
+                      ),
                     ] as [CategoryFilter, string][]
                   ).map(([cat, label]) => (
                     <button
@@ -971,6 +1349,30 @@ export const FoodTab: React.FC<Props> = ({
                   </div>
                 )}
 
+                {/* Top 5 Frequent Foods Quick Strip */}
+                {catFilter === 'all' &&
+                  searchQuery.trim() === '' &&
+                  frequentFoods.length > 0 && (
+                    <div className="frequent-strip-wrap">
+                      <div className="small muted strong-text" style={{ marginBottom: 5 }}>
+                        {tf.frequentTitle}
+                      </div>
+                      <div className="frequent-chips-row">
+                        {frequentFoods.map((food) => (
+                          <button
+                            key={food.id}
+                            type="button"
+                            className="freq-chip"
+                            onClick={() => handleQuickTapFood(food)}
+                          >
+                            <Plus size={12} />
+                            <span>{getFoodDisplayName(food, lang)}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                 <div className="food-lib-list">
                   {filteredLibrary.length === 0 && (
                     <div className="cat-empty-box">
@@ -1010,8 +1412,13 @@ export const FoodTab: React.FC<Props> = ({
                           }}
                         >
                           <div style={{ flex: 1, minWidth: 0 }}>
-                            <div className="strong-text small">
-                              {getFoodDisplayName(food, lang)}
+                            <div className="row-gap-sm" style={{ flexWrap: 'wrap' }}>
+                              <span className="strong-text small">
+                                {getFoodDisplayName(food, lang)}
+                              </span>
+                              {food.askPortionOnAdd && (
+                                <span className="pill pill-info">{tf.per100Badge}</span>
+                              )}
                             </div>
                             <div className="small muted">
                               {getFoodServingLabel(food, lang)} •{' '}
@@ -1024,7 +1431,7 @@ export const FoodTab: React.FC<Props> = ({
                             className="btn primary small-btn"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleLogFoodItem(food);
+                              handleQuickTapFood(food);
                             }}
                           >
                             <Plus size={15} />
@@ -1173,7 +1580,11 @@ export const FoodTab: React.FC<Props> = ({
                     <select
                       className="text-input"
                       value={fUnit}
-                      onChange={(e) => setFUnit(e.target.value as FoodUnit)}
+                      onChange={(e) => {
+                        const nextUnit = e.target.value as FoodUnit;
+                        setFUnit(nextUnit);
+                        if (nextUnit === 'pc') setFPer100(false);
+                      }}
                     >
                       <option value="g">{lang === 'ka' ? 'გრამი (გ)' : 'Grams (g)'}</option>
                       <option value="ml">{lang === 'ka' ? 'მილილიტრი (მლ)' : 'Milliliters (ml)'}</option>
@@ -1202,23 +1613,8 @@ export const FoodTab: React.FC<Props> = ({
                   </div>
                 )}
 
-                <label className="mini-field">
-                  <span className="small muted">
-                    {tf.servingAmountLabel} ({unitText(fUnit)})
-                  </span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="any"
-                    className="text-input"
-                    required
-                    value={fServingAmt}
-                    onChange={(e) => setFServingAmt(e.target.value)}
-                  />
-                </label>
-
                 {fUnit !== 'pc' && (
-                  <label className="switch-row">
+                  <label className="switch-row per100-box">
                     <div>
                       <div className="strong-text small">{tf.per100gToggle}</div>
                       <div className="small muted">{tf.per100gHint}</div>
@@ -1227,14 +1623,38 @@ export const FoodTab: React.FC<Props> = ({
                       type="checkbox"
                       className="toggle-checkbox"
                       checked={fPer100}
-                      onChange={(e) => setFPer100(e.target.checked)}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setFPer100(checked);
+                        if (checked) setFServingAmt('100');
+                      }}
+                    />
+                  </label>
+                )}
+
+                {!(fPer100 && fUnit !== 'pc') && (
+                  <label className="mini-field">
+                    <span className="small muted">
+                      {tf.servingAmountLabel} ({unitText(fUnit)})
+                    </span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="any"
+                      className="text-input"
+                      required
+                      value={fServingAmt}
+                      onChange={(e) => setFServingAmt(e.target.value)}
                     />
                   </label>
                 )}
 
                 <div className="settings-grid-2">
                   <label className="mini-field">
-                    <span className="small muted">{tf.caloriesLabel}</span>
+                    <span className="small muted">
+                      {tf.caloriesLabel}
+                      {fPer100 && fUnit !== 'pc' ? ` / 100${unitText(fUnit)}` : ''}
+                    </span>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -1247,7 +1667,10 @@ export const FoodTab: React.FC<Props> = ({
                     />
                   </label>
                   <label className="mini-field">
-                    <span className="small muted">{tf.proteinGLabel}</span>
+                    <span className="small muted">
+                      {tf.proteinGLabel}
+                      {fPer100 && fUnit !== 'pc' ? ` / 100${unitText(fUnit)}` : ''}
+                    </span>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -1259,7 +1682,10 @@ export const FoodTab: React.FC<Props> = ({
                     />
                   </label>
                   <label className="mini-field">
-                    <span className="small muted">{tf.carbsGLabel}</span>
+                    <span className="small muted">
+                      {tf.carbsGLabel}
+                      {fPer100 && fUnit !== 'pc' ? ` / 100${unitText(fUnit)}` : ''}
+                    </span>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -1271,7 +1697,10 @@ export const FoodTab: React.FC<Props> = ({
                     />
                   </label>
                   <label className="mini-field">
-                    <span className="small muted">{tf.fatGLabel}</span>
+                    <span className="small muted">
+                      {tf.fatGLabel}
+                      {fPer100 && fUnit !== 'pc' ? ` / 100${unitText(fUnit)}` : ''}
+                    </span>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -1298,6 +1727,302 @@ export const FoodTab: React.FC<Props> = ({
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* PER-100G ACTUAL PORTION SIZE PROMPT MODAL */}
+      {portionPromptFood && (
+        <div className="modal-backdrop high-backdrop" role="dialog" aria-modal="true">
+          <div className="modal-card">
+            <div className="modal-header">
+              <div>
+                <h3 className="modal-title">{tf.portionPromptTitle}</h3>
+                <div className="small muted">
+                  {getFoodDisplayName(portionPromptFood, lang)} ({portionPromptFood.kcal} kcal / 100{' '}
+                  {unitText(portionPromptFood.unit)})
+                </div>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setPortionPromptFood(null)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form className="food-editor-form" onSubmit={handleSubmitPortionPrompt}>
+              <div className="small muted">{tf.portionPromptSub}</div>
+              <div className="portion-input-row">
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  className="text-input portion-big-input"
+                  placeholder="120"
+                  value={portionPromptAmount}
+                  onChange={(e) => setPortionPromptAmount(e.target.value)}
+                  autoFocus
+                  required
+                />
+                <span className="portion-unit-tag">{unitText(portionPromptFood.unit)}</span>
+              </div>
+
+              <div className="quick-chips-row" style={{ marginTop: 2 }}>
+                {[50, 100, 120, 150, 200, 250].map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    className="quick-chip"
+                    onClick={() => setPortionPromptAmount(String(val))}
+                  >
+                    {val} {unitText(portionPromptFood.unit)}
+                  </button>
+                ))}
+              </div>
+
+              {portionPromptPreview && (
+                <div className="scaler-preview">
+                  <strong>{portionPromptPreview.kcal} kcal</strong> •{' '}
+                  <span className="accent-success">{portionPromptPreview.protein}g P</span> •{' '}
+                  {portionPromptPreview.carbs}g C • {portionPromptPreview.fat}g F
+                </div>
+              )}
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={() => setPortionPromptFood(null)}
+                >
+                  {t.week.cancel}
+                </button>
+                <button
+                  type="submit"
+                  className="btn success-btn"
+                  disabled={!portionPromptValid}
+                >
+                  <Check size={16} /> {tf.addBtn}
+                  {portionPromptPreview ? ` (${portionPromptPreview.kcal} kcal)` : ''}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* TAP-TO-EDIT LOGGED MEAL MODAL */}
+      {editingEntry && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true">
+          <div className="modal-card">
+            <div className="modal-header">
+              <div>
+                <h3 className="modal-title">{tf.editMealTitle}</h3>
+                <div className="small muted">{editingEntry.name}</div>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setEditingEntry(null)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form className="food-editor-form" onSubmit={handleSaveEditedMeal}>
+              <label className="mini-field">
+                <span className="small muted">
+                  {tf.amountLabel} ({unitText(editingEntry.unit)})
+                </span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  className="text-input"
+                  required
+                  value={editAmt}
+                  onChange={(e) => handleEditAmtChange(e.target.value)}
+                  autoFocus
+                />
+              </label>
+
+              <div className="settings-grid-2">
+                <label className="mini-field">
+                  <span className="small muted">{tf.caloriesLabel}</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    className="text-input"
+                    required
+                    value={editKcal}
+                    onChange={(e) => setEditKcal(e.target.value)}
+                  />
+                </label>
+                <label className="mini-field">
+                  <span className="small muted">{tf.proteinGLabel}</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    className="text-input"
+                    value={editProt}
+                    onChange={(e) => setEditProt(e.target.value)}
+                  />
+                </label>
+                <label className="mini-field">
+                  <span className="small muted">{tf.carbsGLabel}</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    className="text-input"
+                    value={editCarbs}
+                    onChange={(e) => setEditCarbs(e.target.value)}
+                  />
+                </label>
+                <label className="mini-field">
+                  <span className="small muted">{tf.fatGLabel}</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    className="text-input"
+                    value={editFat}
+                    onChange={(e) => setEditFat(e.target.value)}
+                  />
+                </label>
+              </div>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={() => setEditingEntry(null)}
+                >
+                  {t.week.cancel}
+                </button>
+                <button type="submit" className="btn primary">
+                  <Check size={16} /> {tf.saveChangesBtn}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* CUSTOM COMBO BUILDER MODAL */}
+      {comboModalOpen && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true">
+          <div className="modal-card food-lib-modal">
+            <div className="modal-header">
+              <h3 className="modal-title">{tf.saveComboTitle}</h3>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setComboModalOpen(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form className="food-editor-form" onSubmit={handleSaveComboForm}>
+              <label className="mini-field">
+                <span className="small muted">{tf.comboNamePlaceholder}</span>
+                <input
+                  type="text"
+                  className="text-input"
+                  required
+                  placeholder={tf.comboNamePlaceholder}
+                  value={comboName}
+                  onChange={(e) => setComboName(e.target.value)}
+                />
+              </label>
+
+              {/* Add from Library into Combo */}
+              <div className="mini-field">
+                <span className="small muted">{tf.comboAddFoodLabel}</span>
+                <div className="combo-add-row">
+                  <select
+                    className="text-input"
+                    value={comboPickFoodId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setComboPickFoodId(nextId);
+                      const f = foodLibrary.find((item) => item.id === nextId);
+                      if (f) setComboPickAmount(String(f.servingAmount));
+                    }}
+                  >
+                    {foodLibrary.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {getFoodDisplayName(f, lang)} ({f.kcal} kcal)
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    className="text-input combo-amt-input"
+                    value={comboPickAmount}
+                    onChange={(e) => setComboPickAmount(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn primary small-btn"
+                    onClick={handleAddFoodToComboDraft}
+                  >
+                    <Plus size={15} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Selected Items List */}
+              <div className="small muted">
+                {tf.comboItemsSelected}: <strong>{comboItems.length}</strong> • {comboTotals.kcal}{' '}
+                kcal • <span className="accent-success">{comboTotals.protein}g P</span>
+              </div>
+
+              <div className="combo-draft-list">
+                {comboItems.map((it, idx) => (
+                  <div key={`${it.name}_${idx}`} className="meal-log-row">
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="strong-text small">{it.name}</div>
+                      <div className="small muted">
+                        {it.amount} {unitText(it.unit)} • {it.kcal} kcal • {it.protein}g P
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="icon-btn danger"
+                      onClick={() =>
+                        setComboItems((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      aria-label={tf.deleteBtn}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={() => setComboModalOpen(false)}
+                >
+                  {t.week.cancel}
+                </button>
+                <button
+                  type="submit"
+                  className="btn primary"
+                  disabled={!comboName.trim() || comboItems.length === 0}
+                >
+                  <Check size={16} /> {tf.saveComboBtn}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
@@ -1426,6 +2151,21 @@ export const FoodTab: React.FC<Props> = ({
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* FOOTER CONFIRMATION TOAST (POPUP WITH UNDO) */}
+      {toast && (
+        <div className="footer-toast" role="status" aria-live="polite">
+          <div className="footer-toast-msg">
+            <Check size={16} className="accent-success" style={{ flexShrink: 0 }} />
+            <span>{toast.message}</span>
+          </div>
+          {toast.undoIds && toast.undoIds.length > 0 && (
+            <button type="button" className="footer-toast-undo" onClick={handleUndoToast}>
+              {tf.undoBtn}
+            </button>
+          )}
         </div>
       )}
     </div>

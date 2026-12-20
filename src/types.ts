@@ -88,6 +88,24 @@ export interface FoodItem {
   carbs: number;
   fat: number;
   isCustom?: boolean;
+  askPortionOnAdd?: boolean;
+}
+
+export interface FoodComboItem {
+  foodId?: string;
+  name: string;
+  amount: number;
+  unit: FoodUnit;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export interface FoodCombo {
+  id: string;
+  name: string;
+  items: FoodComboItem[];
 }
 
 export interface FoodLogEntry {
@@ -166,6 +184,7 @@ export interface AppState {
   customFoods: FoodItem[];
   hiddenBuiltInFoodIds: string[];
   customFoodCategories: CustomFoodCategory[];
+  savedCombos: FoodCombo[];
 }
 
 export interface TimerStage {

@@ -165,6 +165,27 @@ export interface Translations {
     renameCategoryBtn: string;
     deleteCategoryBtn: string;
     categoryEmptyHint: string;
+    frequentTitle: string;
+    per100Badge: string;
+    portionPromptTitle: string;
+    portionPromptSub: string;
+    actualPortionLabel: string;
+    addedToastSuffix: string;
+    updatedToastSuffix: string;
+    undoBtn: string;
+    editMealTitle: string;
+    saveChangesBtn: string;
+    tapToEditHint: string;
+    copyYesterdayBtn: string;
+    copyYesterdayEmpty: string;
+    newComboBtn: string;
+    saveComboTitle: string;
+    comboNamePlaceholder: string;
+    comboFromTodayLabel: string;
+    comboAddFoodLabel: string;
+    comboItemsSelected: string;
+    saveComboBtn: string;
+    savedCombosTitle: string;
   };
   sos: {
     title: string;
@@ -292,6 +313,8 @@ export interface Translations {
     msgInvalidJson: string;
     msgNotifOn: string;
     msgNotifDenied: string;
+    appVersionLabel: string;
+    obtainiumSyncNote: string;
   };
 }
 
@@ -492,8 +515,8 @@ export const T: Record<Lang, Translations> = {
       categoryLabel: 'კატეგორია',
       servingAmountLabel: 'პორციის ზომა',
       unitLabel: 'ერთეული',
-      per100gToggle: 'შემყავს 100 გრამზე (ეტიკეტიდან)',
-      per100gHint: 'ჩაწერე ეტიკეტის მნიშვნელობები 100 გ/მლ-ზე — აპი თვითონ გადაითვლის პორციაზე.',
+      per100gToggle: 'შემყავს 100 გ/მლ-ზე (დამატებისას მკითხე პორცია)',
+      per100gHint: 'შეინახება 100 გ/მლ ბაზით (მაგ. ბანანი ქერქით). ყოველ დამატებაზე აპი გკითხავს რეალურ წონას.',
       caloriesLabel: 'კალორია (kcal)',
       proteinGLabel: 'ცილა (გ)',
       carbsGLabel: 'ნახშირწყ. (გ)',
@@ -510,6 +533,27 @@ export const T: Record<Lang, Translations> = {
       renameCategoryBtn: 'გადარქმევა',
       deleteCategoryBtn: 'წაშლა',
       categoryEmptyHint: 'ამ კატეგორიაში საკვები ჯერ არ არის.',
+      frequentTitle: 'ხშირი საკვები',
+      per100Badge: '100გ • პორცია?',
+      portionPromptTitle: 'რა წონის პორციაა?',
+      portionPromptSub: 'მაკროები დათვლილია 100-ზე — ჩაწერე რეალური წონა:',
+      actualPortionLabel: 'რეალური პორცია',
+      addedToastSuffix: 'დაემატა',
+      updatedToastSuffix: 'განახლდა',
+      undoBtn: 'გაუქმება',
+      editMealTitle: 'ჩანაწერის რედაქტირება',
+      saveChangesBtn: 'შენახვა',
+      tapToEditHint: 'დააჭირე ჩანაწერს გრამების შესაცვლელად',
+      copyYesterdayBtn: 'გუშინდელის კოპირება',
+      copyYesterdayEmpty: 'გუშინ ჩანაწერი არ იყო',
+      newComboBtn: '+ კომბო',
+      saveComboTitle: 'კომბოს შენახვა',
+      comboNamePlaceholder: 'მაგ. ვარჯიშის შემდეგი, სტანდარტული ლანჩი...',
+      comboFromTodayLabel: 'აირჩიე დღევანდელი კერძებიდან',
+      comboAddFoodLabel: 'ან დაამატე ბაზიდან',
+      comboItemsSelected: 'არჩეულია',
+      saveComboBtn: 'კომბოს შენახვა',
+      savedCombosTitle: 'ჩემი კომბოები',
     },
     sos: {
       title: 'ღამის სნექის SOS (21:00+)',
@@ -637,6 +681,8 @@ export const T: Record<Lang, Translations> = {
       msgInvalidJson: 'JSON ფორმატი არასწორია.',
       msgNotifOn: 'შეტყობინებები ჩაირთო და დასინქრონდა.',
       msgNotifDenied: 'ნებართვა უარყოფილია — ჩართე Android-ის პარამეტრებში.',
+      appVersionLabel: 'აპის ვერსია',
+      obtainiumSyncNote: 'GitHub Release / Obtainium სინქრონიზებულია',
     },
   },
   en: {
@@ -827,8 +873,8 @@ export const T: Record<Lang, Translations> = {
       categoryLabel: 'Category',
       servingAmountLabel: 'Typical Portion',
       unitLabel: 'Unit',
-      per100gToggle: 'Entering label values per 100g/ml',
-      per100gHint: 'Enter per-100g nutrition label values — the app auto-calculates your serving.',
+      per100gToggle: 'Entering per 100g/ml (ask portion when adding)',
+      per100gHint: 'Saves as a 100g/ml base (e.g. unpeeled banana). Prompts for actual weight every time you add it.',
       caloriesLabel: 'Calories (kcal)',
       proteinGLabel: 'Protein (g)',
       carbsGLabel: 'Carbs (g)',
@@ -845,6 +891,27 @@ export const T: Record<Lang, Translations> = {
       renameCategoryBtn: 'Rename',
       deleteCategoryBtn: 'Delete',
       categoryEmptyHint: 'No foods in this category yet.',
+      frequentTitle: 'Top / Frequent',
+      per100Badge: 'per 100g • asks',
+      portionPromptTitle: 'Actual Portion Size',
+      portionPromptSub: 'Registered per 100 — enter your actual portion weight:',
+      actualPortionLabel: 'Actual portion',
+      addedToastSuffix: 'added',
+      updatedToastSuffix: 'updated',
+      undoBtn: 'Undo',
+      editMealTitle: 'Edit Logged Meal',
+      saveChangesBtn: 'Save',
+      tapToEditHint: 'Tap any logged meal to adjust grams',
+      copyYesterdayBtn: 'Copy Yesterday',
+      copyYesterdayEmpty: 'No meals logged yesterday',
+      newComboBtn: '+ Combo',
+      saveComboTitle: 'Save Reusable Combo',
+      comboNamePlaceholder: 'e.g. Post-Boxing Meal, Standard Lunch...',
+      comboFromTodayLabel: 'Pick from today’s logged meals',
+      comboAddFoodLabel: 'Or add from Food Library',
+      comboItemsSelected: 'selected',
+      saveComboBtn: 'Save Combo',
+      savedCombosTitle: 'Saved Combos',
     },
     sos: {
       title: 'Late-Night Craving SOS (9 PM+)',
@@ -972,6 +1039,8 @@ export const T: Record<Lang, Translations> = {
       msgInvalidJson: 'Invalid backup JSON.',
       msgNotifOn: 'Notifications enabled and synced.',
       msgNotifDenied: 'Permission denied — enable in Android App Settings.',
+      appVersionLabel: 'App Version',
+      obtainiumSyncNote: 'Synced with GitHub Releases / Obtainium',
     },
   },
 };

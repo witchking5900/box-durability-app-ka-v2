@@ -14,6 +14,7 @@ import {
   AppState,
   CustomFoodCategory,
   DayLog,
+  FoodCombo,
   FoodItem,
   ProgressionLevel,
 } from './types';
@@ -265,6 +266,20 @@ export const App: React.FC = () => {
     }));
   };
 
+  const handleSaveCombo = (combo: FoodCombo) => {
+    setState((prev) => ({
+      ...prev,
+      savedCombos: [combo, ...prev.savedCombos.filter((c) => c.id !== combo.id)],
+    }));
+  };
+
+  const handleDeleteCombo = (comboId: string) => {
+    setState((prev) => ({
+      ...prev,
+      savedCombos: prev.savedCombos.filter((c) => c.id !== comboId),
+    }));
+  };
+
   const handleQuickLogSosWater = () => {
     const monday = getMondayIso(new Date());
     const today = getTodayIso();
@@ -376,6 +391,8 @@ export const App: React.FC = () => {
             onAddFoodCategory={handleAddFoodCategory}
             onRenameFoodCategory={handleRenameFoodCategory}
             onDeleteFoodCategory={handleDeleteFoodCategory}
+            onSaveCombo={handleSaveCombo}
+            onDeleteCombo={handleDeleteCombo}
           />
         )}
 

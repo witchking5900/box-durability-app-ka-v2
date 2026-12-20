@@ -1,4 +1,4 @@
-import { AppState, CustomFoodCategory, DayLog, WeekCycle } from '../types';
+import { AppState, CustomFoodCategory, DayLog, FoodCombo, WeekCycle } from '../types';
 import { getMondayIso, getTodayIso } from './dates';
 import { buildWeekRoles } from './schedule';
 
@@ -94,6 +94,7 @@ export function getDefaultState(): AppState {
     customFoods: [],
     hiddenBuiltInFoodIds: [],
     customFoodCategories: [],
+    savedCombos: [],
   };
 }
 
@@ -113,6 +114,29 @@ function normalizeCategories(raw: unknown): CustomFoodCategory[] {
       if (id && name && !seen.has(id)) {
         seen.add(id);
         out.push({ id, name });
+      }
+    }
+  }
+  return out;
+}
+
+function normalizeCombos(raw: unknown): FoodCombo[] {
+  if (!Array.isArray(raw)) return [];
+  const out: FoodCombo[] = [];
+  for (const item of raw) {
+    if (
+      item &&
+      typeof item === 'object' &&
+      typeof (item as FoodCombo).id === 'string' &&
+      typeof (item as FoodCombo).name === 'string' &&
+      Array.isArray((item as FoodCombo).items)
+    ) {
+      const name = (item as FoodCombo).name.trim();
+      const items = (item as FoodCombo).items.filter(
+        (it) => it && typeof it.name === 'string' && typeof it.kcal === 'number'
+      );
+      if (name && items.length > 0) {
+        out.push({ id: (item as FoodCombo).id, name, items });
       }
     }
   }
@@ -183,6 +207,7 @@ export function loadState(): AppState {
         ? parsed.hiddenBuiltInFoodIds
         : [],
       customFoodCategories: normalizeCategories(parsed.customFoodCategories),
+      savedCombos: normalizeCombos(parsed.savedCombos),
     };
 
     return ensureCurrentWeek(merged);
@@ -222,6 +247,7 @@ export function validateImportedState(rawJson: string): AppState | null {
         ? parsed.hiddenBuiltInFoodIds
         : [],
       customFoodCategories: normalizeCategories(parsed.customFoodCategories),
+      savedCombos: normalizeCombos(parsed.savedCombos),
     };
     return ensureCurrentWeek(merged);
   } catch {

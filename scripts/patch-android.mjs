@@ -36,9 +36,11 @@ const gradlePath = path.join('android', 'app', 'build.gradle');
 if (fs.existsSync(gradlePath)) {
   let gradle = fs.readFileSync(gradlePath, 'utf8');
   const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-  const runNumber = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
+  const runNumberRaw = process.env.GITHUB_RUN_NUMBER;
+  const runNumber = parseInt(runNumberRaw || '1', 10);
   const versionCode = Number.isFinite(runNumber) && runNumber >= 1 ? runNumber + 10 : 11;
-  const versionName = pkg.version || '1.0.0';
+  const baseVer = pkg.version || '1.0.0';
+  const versionName = runNumberRaw ? `v${baseVer}-b${runNumberRaw}` : `v${baseVer}`;
 
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]+"/, `versionName "${versionName}"`);

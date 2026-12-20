@@ -521,6 +521,20 @@ export const SettingsTab: React.FC<Props> = ({
         </div>
       </div>
 
+      {/* App Version Footer (for Obtainium update verification) */}
+      <div className="card version-footer-card">
+        <div className="card-header-row">
+          <div>
+            <div className="strong-text small">{T[lang].appTitle}</div>
+            <div className="small muted">{t.obtainiumSyncNote}</div>
+          </div>
+          <span className="pill pill-primary">{__APP_VERSION__}</span>
+        </div>
+        <div className="small muted" style={{ marginTop: 6 }}>
+          {t.appVersionLabel}: <strong>{__APP_VERSION__}</strong> • com.boxdurability.tracker
+        </div>
+      </div>
+
       {/* Paste JSON Modal */}
       {pasteModalOpen && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">
