@@ -13,10 +13,12 @@ export type DayRole =
   | 'walk_recovery'
   | 'rest';
 
-export type KneeStatus = 'good' | 'tight';
+export type JointStatus = 'good' | 'tight' | 'painful';
+export type JointSide = 'left' | 'right' | 'both';
+export type KneeStatus = JointStatus;
 export type CardioStatus = 'smooth' | 'rough';
 
-export type ExerciseId =
+export type BuiltInExerciseId =
   | 'wall_sit'
   | 'tempo_squats'
   | 'reverse_lunges'
@@ -31,6 +33,8 @@ export type ExerciseId =
   | 'high_knee_marching'
   | 'rhythm_finisher';
 
+export type ExerciseId = string;
+
 export type ExerciseUnit = 'seconds' | 'reps' | 'reps_per_side' | 'rounds';
 
 export interface ExerciseDef {
@@ -39,6 +43,11 @@ export interface ExerciseDef {
   unit: ExerciseUnit;
   met: number;
   kneeStress: boolean;
+  kneePainStress?: boolean;
+  ankleStress?: boolean;
+  anklePainStress?: boolean;
+  isCustom?: boolean;
+  assignedRoles?: DayRole[];
   defaultSets: [number, number, number]; // Lv1, Lv2, Lv3
   defaultAmount: [number, number, number]; // seconds, reps, or rounds
   roundWorkSec?: number; // for interval exercises
@@ -128,11 +137,16 @@ export interface DayLog {
   preWarmupDone: boolean;
   completedExercises: ExerciseId[];
   exerciseOverrides: Partial<Record<ExerciseId, ExerciseOverride>>;
+  addedExercises?: ExerciseId[];
+  removedExercises?: ExerciseId[];
   walk: WalkLog;
   waterMl: number;
   foodEntries: FoodLogEntry[];
   isEvenDay: boolean;
-  kneeStatus?: KneeStatus;
+  kneeStatus?: JointStatus;
+  kneeSide?: JointSide;
+  ankleStatus?: JointStatus;
+  ankleSide?: JointSide;
   cardioStatus?: CardioStatus;
   sleepBy2330: boolean;
   noLateSnacks: boolean;
@@ -163,6 +177,7 @@ export interface AppSettings {
   progressionLevel: ProgressionLevel;
   dismissedProgressionWeek: string | null;
   showSnackEquivalents: boolean;
+  timerSoundEnabled: boolean;
   nightReminderEnabled: boolean;
   nightReminderTime: string; // HH:MM default 22:30
   weighInReminderEnabled: boolean;
@@ -185,6 +200,7 @@ export interface AppState {
   hiddenBuiltInFoodIds: string[];
   customFoodCategories: CustomFoodCategory[];
   savedCombos: FoodCombo[];
+  customExercises: ExerciseDef[];
 }
 
 export interface TimerStage {

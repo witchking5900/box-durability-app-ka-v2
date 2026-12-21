@@ -280,6 +280,19 @@ export const SettingsTab: React.FC<Props> = ({
             onChange={(e) => onUpdateSettings({ showSnackEquivalents: e.target.checked })}
           />
         </label>
+
+        <label className="switch-row" style={{ marginTop: 12 }}>
+          <div>
+            <div className="strong-text small">{t.timerSoundToggle}</div>
+            <div className="small muted">{t.timerSoundSub}</div>
+          </div>
+          <input
+            type="checkbox"
+            className="toggle-checkbox"
+            checked={state.settings.timerSoundEnabled}
+            onChange={(e) => onUpdateSettings({ timerSoundEnabled: e.target.checked })}
+          />
+        </label>
       </div>
 
       {/* Nutrition & Deficit Targets */}

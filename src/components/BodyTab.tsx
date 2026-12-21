@@ -46,9 +46,14 @@ export const BodyTab: React.FC<Props> = ({ state, onLogWeight, onDeleteWeight })
   const weekSummary = useMemo(
     () =>
       currentWeek
-        ? calcWeekSummary(currentWeek, state.weightLog, state.settings.progressionLevel)
+        ? calcWeekSummary(
+            currentWeek,
+            state.weightLog,
+            state.settings.progressionLevel,
+            state.customExercises
+          )
         : null,
-    [currentWeek, state.weightLog, state.settings.progressionLevel]
+    [currentWeek, state.weightLog, state.settings.progressionLevel, state.customExercises]
   );
 
   const snacks = calcSnackEquivalents(weekSummary?.totalKcal ?? 0);
@@ -73,14 +78,19 @@ export const BodyTab: React.FC<Props> = ({ state, onLogWeight, onDeleteWeight })
   const recentWeeksBurn = useMemo(() => {
     const keys = Object.keys(state.weeks).sort().slice(-6);
     return keys.map((k) => {
-      const s = calcWeekSummary(state.weeks[k], state.weightLog, state.settings.progressionLevel);
+      const s = calcWeekSummary(
+        state.weeks[k],
+        state.weightLog,
+        state.settings.progressionLevel,
+        state.customExercises
+      );
       return {
         weekStartIso: k,
         label: formatShortDate(k, lang),
         totalKcal: s.totalKcal,
       };
     });
-  }, [state.weeks, state.weightLog, state.settings.progressionLevel, lang]);
+  }, [state.weeks, state.weightLog, state.settings.progressionLevel, state.customExercises, lang]);
 
   const handleSaveWeight = (e: React.FormEvent) => {
     e.preventDefault();

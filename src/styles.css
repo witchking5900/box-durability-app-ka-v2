@@ -2241,3 +2241,76 @@ body,
   border-style: dashed;
   background: var(--surface);
 }
+
+/* v1.4.0: Knee & Ankle 3-Level Readiness, Danger Banner, Timer Sound, Custom Exercises */
+.day-header-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.danger-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.readiness-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.pill-toggle-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.toggle-chip.active-pain {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.side-pills-row {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.side-pill {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.side-pill.active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.icon-btn.sound-on-btn {
+  color: var(--info);
+  border-color: rgba(56, 189, 248, 0.35);
+  background: var(--info-soft);
+}
+
+.role-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

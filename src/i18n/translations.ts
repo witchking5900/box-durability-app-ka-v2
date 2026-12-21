@@ -37,6 +37,46 @@ export interface Translations {
     classDrillsToggle: string;
     kneeAdaptedBanner: string;
     kneeAdaptedSub: string;
+    jointTightBanner: string;
+    jointTightSub: string;
+    jointPainBanner: string;
+    jointPainSub: string;
+    boxingPainBanner: string;
+    boxingPainSub: string;
+    jointKneeWord: string;
+    jointAnkleWord: string;
+    sideLeft: string;
+    sideRight: string;
+    sideBoth: string;
+    anklesLabel: string;
+    jointPainful: string;
+    addExerciseBtn: string;
+    exLibTitle: string;
+    newExBtn: string;
+    createExTitle: string;
+    editExTitle: string;
+    exCustomSection: string;
+    exBuiltInSection: string;
+    exAddedTag: string;
+    exNamePlaceholder: string;
+    exTargetPlaceholder: string;
+    exBreathPlaceholder: string;
+    exUnitLabel: string;
+    exSetsLabel: string;
+    exAmountLabel: string;
+    exWorkSecLabel: string;
+    exRestSecLabel: string;
+    exIntensityLabel: string;
+    exIntensityLight: string;
+    exIntensityMod: string;
+    exIntensityHard: string;
+    exLoadsKnees: string;
+    exLoadsAnkles: string;
+    exAssignRolesLabel: string;
+    exStepsLabel: string;
+    exStepsPlaceholder: string;
+    saveExBtn: string;
+    customBadge: string;
     progressionReady: string;
     progressionSub: string;
     levelUpBtn: string;
@@ -204,6 +244,8 @@ export interface Translations {
   };
   timer: {
     wakeLockOn: string;
+    soundOn: string;
+    soundOff: string;
     phaseWork: string;
     phaseRest: string;
     phaseStage: string;
@@ -274,6 +316,8 @@ export interface Translations {
     progressionLevel: string;
     snackEquivToggle: string;
     snackEquivSub: string;
+    timerSoundToggle: string;
+    timerSoundSub: string;
     nutritionTitle: string;
     calorieCeiling: string;
     proteinFloorG: string;
@@ -405,6 +449,46 @@ export const T: Record<Lang, Translations> = {
       classDrillsToggle: 'დარბაზის ვარჯიშების სია (მითითება)',
       kneeAdaptedBanner: 'მუხლის დამცავი რეჟიმი ჩართულია',
       kneeAdaptedSub: 'ბოლო დაჭიმულობის გამო ჩაჯდომები/ფეხის გაწევები შეიცვალა კედელთან ჯდომით და უსაფრთხო ვარჯიშებით.',
+      jointTightBanner: 'სახსრის დამცავი რეჟიმი (დაჭიმულობა)',
+      jointTightSub: 'დაჭიმული სახსრის დატვირთვის შესამცირებლად მძიმე მოძრაობები შეიცვალა უსაფრთხო ვარჯიშებით.',
+      jointPainBanner: 'ტკივილისგან დაცვის რეჟიმი ჩართულია',
+      jointPainSub: 'დღევანდელი და მომდევნო ვარჯიშები გადაეწყო უსაფრთხო იატაკის/ზედა ტანის და სუნთქვის რეჟიმზე, სანამ სტატუსს „კარგია“-ზე არ დააბრუნებ. მწვავე ტკივილისას დაისვენე.',
+      boxingPainBanner: 'ყურადღება: სახსრის ტკივილი მონიშნულია',
+      boxingPainSub: 'მოერიდე ბრუნვებს, ხტომებს, ღრმა ჩაჯდომებს და მძიმე Zercher-ს — გააკეთე მხოლოდ მსუბუქი ზედა ტანის მუშაობა ან დაისვენე.',
+      jointKneeWord: 'მუხლი',
+      jointAnkleWord: 'კოჭები',
+      sideLeft: 'მარცხ.',
+      sideRight: 'მარჯვ.',
+      sideBoth: 'ორივე',
+      anklesLabel: 'კოჭები',
+      jointPainful: 'მტკივა',
+      addExerciseBtn: '+ ვარჯიში',
+      exLibTitle: 'ვარჯიშების ბაზა',
+      newExBtn: '+ ახალი',
+      createExTitle: 'ახალი ვარჯიშის შექმნა',
+      editExTitle: 'ვარჯიშის რედაქტირება',
+      exCustomSection: 'ჩემი ვარჯიშები',
+      exBuiltInSection: 'სტანდარტული ვარჯიშები',
+      exAddedTag: 'დღეს დამატებულია',
+      exNamePlaceholder: 'მაგ. აზიდვები, გლუტ-ბრიჯი, კოჭის წრეები...',
+      exTargetPlaceholder: 'მიზანი (მაგ. მკერდი და ტრიცეფსი)',
+      exBreathPlaceholder: 'სუნთქვის მინიშნება (მაგ. ამოსუნთქვა „ცშ“ აწევაზე)',
+      exUnitLabel: 'ერთეული',
+      exSetsLabel: 'მისვლა',
+      exAmountLabel: 'რაოდენობა',
+      exWorkSecLabel: 'რაუნდი (წმ)',
+      exRestSecLabel: 'შესვენება (წმ)',
+      exIntensityLabel: 'ინტენსივობა (კალორიები)',
+      exIntensityLight: 'მსუბუქი',
+      exIntensityMod: 'საშუალო',
+      exIntensityHard: 'ინტენსიური',
+      exLoadsKnees: 'ტვირთავს მუხლებს (გამოტოვება ტკივილისას)',
+      exLoadsAnkles: 'ტვირთავს კოჭებს (გამოტოვება ტკივილისას)',
+      exAssignRolesLabel: 'ავტომატურად ჩასვი დღეებში (სურვილისამებრ)',
+      exStepsLabel: 'ინსტრუქცია (თითო ნაბიჯი ახალ ხაზზე)',
+      exStepsPlaceholder: '1. საწყისი პოზიცია...\n2. შესრულების ტექნიკა...',
+      saveExBtn: 'შენახვა',
+      customBadge: 'ჩემი',
       progressionReady: 'მზად ხარ შემდეგი დონისთვის!',
       progressionSub: 'ბოლო 2 კვირა სტაბილურად გაიარე მუხლის პრობლემის გარეშე. გავზარდოთ დატვირთვა?',
       levelUpBtn: 'დონის აწევა',
@@ -426,7 +510,7 @@ export const T: Record<Lang, Translations> = {
       minutes: 'წუთი',
       clear: 'გასუფთავება',
       readinessTitle: 'ვარჯიშის შემდგომი სტატუსი',
-      leftKnee: 'მარცხენა მუხლი',
+      leftKnee: 'მუხლი',
       kneeGood: 'კარგია',
       kneeTight: 'დაჭიმულია',
       first10Min: 'პირველი 10 წთ სუნთქვა',
@@ -572,6 +656,8 @@ export const T: Record<Lang, Translations> = {
     },
     timer: {
       wakeLockOn: 'ეკრანი არ ჩაქრება',
+      soundOn: 'ხმა ჩართულია',
+      soundOff: 'ხმა გამორთულია',
       phaseWork: 'მუშაობა',
       phaseRest: 'აღდგენა (ცხვირით)',
       phaseStage: 'ეტაპი',
@@ -642,6 +728,8 @@ export const T: Record<Lang, Translations> = {
       progressionLevel: 'სახლის ვარჯიშების დონე',
       snackEquivToggle: 'სნექ-ექვივალენტის ჩვენება',
       snackEquivSub: 'აჩვენებს კვირის წვას პეჩენიის და შავი შოკოლადის ექვივალენტში.',
+      timerSoundToggle: 'ტაიმერის დასრულების ხმა',
+      timerSoundSub: 'მოკლე სიგნალი ეტაპის დასრულებისას და ზარი ტაიმერის ბოლოს.',
       nutritionTitle: 'კვების და დეფიციტის მიზნები',
       calorieCeiling: 'დღის კალორიების ზღვარი (kcal)',
       proteinFloorG: 'ცილის მინიმუმი (გ)',
@@ -763,6 +851,46 @@ export const T: Record<Lang, Translations> = {
       classDrillsToggle: 'Gym & Boxing Drills Reference',
       kneeAdaptedBanner: 'Knee-Safe Adaptation Active',
       kneeAdaptedSub: 'Recent tightness flagged: squats & lunges auto-swapped for wall sits, dead bugs & shadowboxing.',
+      jointTightBanner: 'Joint-Safe Adaptation (Stiff)',
+      jointTightSub: 'High-stress drills swapped for lower-impact alternatives to protect stiff joints.',
+      jointPainBanner: 'Pain-Offload Protection Active',
+      jointPainSub: 'Workouts auto-adapted to safe floor, upper-body, core & breathing drills until you log "Good" again. Rest if sharp pain persists.',
+      boxingPainBanner: 'Joint Pain Flagged',
+      boxingPainSub: 'Skip pivots, jumping, deep squats & heavy Zerchers today — keep it strictly light upper-body or take a rest day.',
+      jointKneeWord: 'Knee',
+      jointAnkleWord: 'Ankles',
+      sideLeft: 'L',
+      sideRight: 'R',
+      sideBoth: 'Both',
+      anklesLabel: 'Ankles',
+      jointPainful: 'Painful',
+      addExerciseBtn: '+ Exercise',
+      exLibTitle: 'Exercise Library',
+      newExBtn: '+ New',
+      createExTitle: 'Create Custom Exercise',
+      editExTitle: 'Edit Custom Exercise',
+      exCustomSection: 'My Custom Exercises',
+      exBuiltInSection: 'Built-In Exercises',
+      exAddedTag: 'In today’s plan',
+      exNamePlaceholder: 'e.g. Push-Ups, Glute Bridges, Ankle Circles...',
+      exTargetPlaceholder: 'Target / role (e.g. Chest & endurance)',
+      exBreathPlaceholder: 'Breathing cue (e.g. sharp "tsh" on push)',
+      exUnitLabel: 'Unit',
+      exSetsLabel: 'Sets',
+      exAmountLabel: 'Amount',
+      exWorkSecLabel: 'Work (sec)',
+      exRestSecLabel: 'Rest (sec)',
+      exIntensityLabel: 'Intensity (calories)',
+      exIntensityLight: 'Light',
+      exIntensityMod: 'Moderate',
+      exIntensityHard: 'Hard',
+      exLoadsKnees: 'Loads knees (auto-skip on knee pain)',
+      exLoadsAnkles: 'Loads ankles (auto-skip on ankle pain)',
+      exAssignRolesLabel: 'Auto-include on workout days (optional)',
+      exStepsLabel: 'Instructions (one step per line)',
+      exStepsPlaceholder: '1. Setup position...\n2. Execution cue...',
+      saveExBtn: 'Save Exercise',
+      customBadge: 'Custom',
       progressionReady: 'Ready to Level Up!',
       progressionSub: 'Two solid weeks in a row with zero knee flags. Bump up home volume?',
       levelUpBtn: 'Level Up',
@@ -784,7 +912,7 @@ export const T: Record<Lang, Translations> = {
       minutes: 'Min',
       clear: 'Clear',
       readinessTitle: 'Post-Session Readiness',
-      leftKnee: 'Left Knee',
+      leftKnee: 'Knee',
       kneeGood: 'Good',
       kneeTight: 'Tight',
       first10Min: 'First 10-Min Cardio',
@@ -915,7 +1043,7 @@ export const T: Record<Lang, Translations> = {
     },
     sos: {
       title: 'Late-Night Craving SOS (9 PM+)',
-      subtitle: 'Not true hunger — just a tired brain asking for cheap dopamine.',
+      subtitle: 'Temo, not true hunger — just a tired brain asking for cheap dopamine.',
       step1Title: '1. Plain-Food Test',
       step1Desc: 'Would you happily eat plain eggs, chicken, or plain yogurt right now? If no, it is 100% boredom.',
       step2Title: '2. Brush Teeth or Hot Tea',
@@ -930,6 +1058,8 @@ export const T: Record<Lang, Translations> = {
     },
     timer: {
       wakeLockOn: 'Screen Kept Awake',
+      soundOn: 'Sound On',
+      soundOff: 'Sound Muted',
       phaseWork: 'WORK',
       phaseRest: 'NASAL REST',
       phaseStage: 'STAGE',
@@ -1000,6 +1130,8 @@ export const T: Record<Lang, Translations> = {
       progressionLevel: 'Home Progression Level',
       snackEquivToggle: 'Show Honest Snack Equivalents',
       snackEquivSub: 'Displays weekly calories burned in cookie packs & dark chocolate bars.',
+      timerSoundToggle: 'Timer Finish Sound',
+      timerSoundSub: 'Plays a soft tick on stage change and a chime when the timer finishes.',
       nutritionTitle: 'Nutrition & Deficit Targets',
       calorieCeiling: 'Daily Calorie Ceiling (kcal)',
       proteinFloorG: 'Daily Protein Floor (g)',

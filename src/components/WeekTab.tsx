@@ -16,10 +16,12 @@ import {
   HeartPulse,
   Minus,
   Moon,
+  Pencil,
   Plus,
   ShieldAlert,
   Sparkles,
   Timer,
+  Trash2,
   Utensils,
   Wind,
   X,
@@ -27,8 +29,9 @@ import {
 } from 'lucide-react';
 import {
   BOXING_CLASS_DRILLS,
-  EXERCISES,
+  BUILTIN_EXERCISE_LIST,
   getAdaptedExercisesForRole,
+  getExerciseDef,
   getPreClassWarmupStages,
 } from '../data/exercises';
 import { T } from '../i18n/translations';
@@ -38,8 +41,11 @@ import {
   CardioStatus,
   DayLog,
   DayRole,
+  ExerciseDef,
   ExerciseId,
-  KneeStatus,
+  ExerciseUnit,
+  JointSide,
+  JointStatus,
   TimerStage,
 } from '../types';
 import {
@@ -53,9 +59,9 @@ import {
   calcWalkKcal,
   calcWeekSummary,
   formatLiters,
+  getActiveJointReadiness,
   getExercisePlanValues,
   isProgressionNudgeEligible,
-  isRecentKneeTight,
   kmToSteps,
   kmToWalkMinutes,
   stepsToKm,
@@ -70,7 +76,7 @@ import {
   getWeekDates,
   isLateEveningNow,
 } from '../utils/dates';
-import { createEmptyDayLog } from '../utils/storage';
+import { createEmptyDayLog, createId } from '../utils/storage';
 
 interface Props {
   state: AppState;
@@ -81,7 +87,18 @@ interface Props {
   onLaunchTimer: (config: ActiveTimerConfig) => void;
   onOpenSos: () => void;
   onOpenFoodTab: () => void;
+  onSaveCustomExercise: (ex: ExerciseDef) => void;
+  onDeleteCustomExercise: (exId: string) => void;
 }
+
+const ASSIGNABLE_ROLES: DayRole[] = [
+  'home_a',
+  'home_b',
+  'home_c',
+  'home_lite_a',
+  'home_lite_b',
+  'walk_recovery',
+];
 
 export const WeekTab: React.FC<Props> = ({
   state,
@@ -92,6 +109,8 @@ export const WeekTab: React.FC<Props> = ({
   onLaunchTimer,
   onOpenSos,
   onOpenFoodTab,
+  onSaveCustomExercise,
+  onDeleteCustomExercise,
 }) => {
   const lang = state.settings.lang;
   const t = T[lang];
@@ -115,6 +134,24 @@ export const WeekTab: React.FC<Props> = ({
   const [swapModalOpen, setSwapModalOpen] = useState(false);
   const [swapSelection, setSwapSelection] = useState<number[]>([]);
 
+  // Exercise Library & Custom Exercise Creator Modal state
+  const [exLibOpen, setExLibOpen] = useState(false);
+  const [exEditorMode, setExEditorMode] = useState<'none' | 'create' | 'edit'>('none');
+  const [editingExId, setEditingExId] = useState<string | null>(null);
+  const [exName, setExName] = useState('');
+  const [exTarget, setExTarget] = useState('');
+  const [exBreath, setExBreath] = useState('');
+  const [exUnit, setExUnit] = useState<ExerciseUnit>('reps');
+  const [exSets, setExSets] = useState('3');
+  const [exAmount, setExAmount] = useState('12');
+  const [exWorkSec, setExWorkSec] = useState('120');
+  const [exRestSec, setExRestSec] = useState('60');
+  const [exMet, setExMet] = useState<number>(4.5);
+  const [exLoadsKnees, setExLoadsKnees] = useState(false);
+  const [exLoadsAnkles, setExLoadsAnkles] = useState(false);
+  const [exRoles, setExRoles] = useState<DayRole[]>([]);
+  const [exStepsText, setExStepsText] = useState('');
+
   const selectedDateIso = weekDates[selectedDayIdx] ?? weekDates[0];
   const selectedRole: DayRole = week.dayRoles[selectedDayIdx] ?? 'rest';
   const dayLog: DayLog =
@@ -122,14 +159,26 @@ export const WeekTab: React.FC<Props> = ({
     createEmptyDayLog(selectedDateIso, state.settings.defaultBoxingMinutes);
 
   const weekSummary = useMemo(
-    () => calcWeekSummary(week, state.weightLog, state.settings.progressionLevel),
-    [week, state.weightLog, state.settings.progressionLevel]
+    () =>
+      calcWeekSummary(
+        week,
+        state.weightLog,
+        state.settings.progressionLevel,
+        state.customExercises
+      ),
+    [week, state.weightLog, state.settings.progressionLevel, state.customExercises]
   );
 
   const effectiveWeightKg = weekSummary.effectiveWeight.weightKg;
   const dayBurn = useMemo(
-    () => calcDayBurn(dayLog, effectiveWeightKg, state.settings.progressionLevel),
-    [dayLog, effectiveWeightKg, state.settings.progressionLevel]
+    () =>
+      calcDayBurn(
+        dayLog,
+        effectiveWeightKg,
+        state.settings.progressionLevel,
+        state.customExercises
+      ),
+    [dayLog, effectiveWeightKg, state.settings.progressionLevel, state.customExercises]
   );
 
   const dayNutrition = useMemo(
@@ -138,9 +187,10 @@ export const WeekTab: React.FC<Props> = ({
         dayLog,
         effectiveWeightKg,
         state.settings.progressionLevel,
-        state.settings
+        state.settings,
+        state.customExercises
       ),
-    [dayLog, effectiveWeightKg, state.settings]
+    [dayLog, effectiveWeightKg, state.settings, state.customExercises]
   );
 
   const hydrationTarget = useMemo(
@@ -165,15 +215,33 @@ export const WeekTab: React.FC<Props> = ({
     }));
   };
 
-  const kneeTightRecent = useMemo(
-    () => isRecentKneeTight(state, selectedDateIso),
+  const jointReadiness = useMemo(
+    () => getActiveJointReadiness(state, selectedDateIso),
     [state, selectedDateIso]
   );
 
-  const { exerciseIds, kneeAdapted } = useMemo(
-    () => getAdaptedExercisesForRole(selectedRole, kneeTightRecent),
-    [selectedRole, kneeTightRecent]
+  const adaptation = useMemo(
+    () =>
+      getAdaptedExercisesForRole(
+        selectedRole,
+        jointReadiness.knee,
+        jointReadiness.ankle,
+        state.customExercises
+      ),
+    [selectedRole, jointReadiness.knee, jointReadiness.ankle, state.customExercises]
   );
+
+  // Merge adapted exercises with any manually added/removed exercises for this day
+  const visibleExerciseIds = useMemo(() => {
+    const removedSet = new Set(dayLog.removedExercises ?? []);
+    const list: ExerciseId[] = adaptation.exerciseIds.filter((id) => !removedSet.has(id));
+    for (const added of dayLog.addedExercises ?? []) {
+      if (!list.includes(added) && getExerciseDef(added, state.customExercises)) {
+        list.push(added);
+      }
+    }
+    return list;
+  }, [adaptation.exerciseIds, dayLog.addedExercises, dayLog.removedExercises, state.customExercises]);
 
   const habitStats = useMemo(() => calcHabitStats(state), [state]);
   const showProgressionNudge =
@@ -199,12 +267,39 @@ export const WeekTab: React.FC<Props> = ({
     });
   };
 
+  const handleAddExerciseToToday = (exId: ExerciseId) => {
+    mutateDay((prev) => ({
+      ...prev,
+      addedExercises: (prev.addedExercises ?? []).includes(exId)
+        ? prev.addedExercises
+        : [...(prev.addedExercises ?? []), exId],
+      removedExercises: (prev.removedExercises ?? []).filter((id) => id !== exId),
+    }));
+  };
+
+  const handleRemoveExerciseFromToday = (exId: ExerciseId) => {
+    mutateDay((prev) => ({
+      ...prev,
+      addedExercises: (prev.addedExercises ?? []).filter((id) => id !== exId),
+      removedExercises: (prev.removedExercises ?? []).includes(exId)
+        ? prev.removedExercises
+        : [...(prev.removedExercises ?? []), exId],
+      completedExercises: prev.completedExercises.filter((id) => id !== exId),
+    }));
+  };
+
   const handleAdjustExercise = (exId: ExerciseId, deltaAmount: number, deltaSets = 0) => {
-    const def = EXERCISES[exId];
-    const current = getExercisePlanValues(exId, state.settings.progressionLevel, dayLog);
-    const minAmount = def.unit === 'seconds' ? 15 : def.unit === 'rounds' ? 1 : 4;
-    const maxAmount = def.unit === 'seconds' ? 180 : def.unit === 'rounds' ? 8 : 40;
-    const nextSets = Math.min(6, Math.max(1, current.sets + deltaSets));
+    const def = getExerciseDef(exId, state.customExercises);
+    if (!def) return;
+    const current = getExercisePlanValues(
+      exId,
+      state.settings.progressionLevel,
+      dayLog,
+      state.customExercises
+    );
+    const minAmount = def.unit === 'seconds' ? 10 : def.unit === 'rounds' ? 1 : 2;
+    const maxAmount = def.unit === 'seconds' ? 300 : def.unit === 'rounds' ? 12 : 100;
+    const nextSets = Math.min(8, Math.max(1, current.sets + deltaSets));
     const nextAmount = Math.min(maxAmount, Math.max(minAmount, current.amount + deltaAmount));
 
     mutateDay((prev) => ({
@@ -217,8 +312,14 @@ export const WeekTab: React.FC<Props> = ({
   };
 
   const handleLaunchExerciseTimer = (exId: ExerciseId) => {
-    const def = EXERCISES[exId];
-    const { sets, amount } = getExercisePlanValues(exId, state.settings.progressionLevel, dayLog);
+    const def = getExerciseDef(exId, state.customExercises);
+    if (!def) return;
+    const { sets, amount } = getExercisePlanValues(
+      exId,
+      state.settings.progressionLevel,
+      dayLog,
+      state.customExercises
+    );
     const stages: TimerStage[] = [];
 
     if (def.unit === 'rounds') {
@@ -303,6 +404,101 @@ export const WeekTab: React.FC<Props> = ({
     });
   };
 
+  // Custom Exercise Creator / Editor handlers
+  const openCreateExercise = () => {
+    setExEditorMode('create');
+    setEditingExId(null);
+    setExName('');
+    setExTarget('');
+    setExBreath('');
+    setExUnit('reps');
+    setExSets('3');
+    setExAmount('12');
+    setExWorkSec('120');
+    setExRestSec('60');
+    setExMet(4.5);
+    setExLoadsKnees(false);
+    setExLoadsAnkles(false);
+    setExRoles(ASSIGNABLE_ROLES.includes(selectedRole) ? [selectedRole] : []);
+    setExStepsText('');
+  };
+
+  const openEditExercise = (ex: ExerciseDef) => {
+    setExEditorMode('edit');
+    setEditingExId(ex.id);
+    setExName(ex.name[lang] || ex.name.ka || ex.name.en);
+    setExTarget(ex.shortTarget[lang] || '');
+    setExBreath(ex.breathingCue[lang] || '');
+    setExUnit(ex.unit);
+    setExSets(String(ex.defaultSets[0]));
+    setExAmount(String(ex.defaultAmount[0]));
+    setExWorkSec(String(ex.roundWorkSec ?? 120));
+    setExRestSec(String(ex.roundRestSec ?? 60));
+    setExMet(ex.met);
+    setExLoadsKnees(Boolean(ex.kneeStress || ex.kneePainStress));
+    setExLoadsAnkles(Boolean(ex.ankleStress || ex.anklePainStress));
+    setExRoles(ex.assignedRoles ?? []);
+    setExStepsText((ex.steps[lang] || []).join('
+'));
+  };
+
+  const handleSaveCustomExerciseForm = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = exName.trim();
+    const setsNum = Math.min(8, Math.max(1, parseInt(exSets, 10) || 3));
+    const amtNum = Math.max(1, parseInt(exAmount, 10) || 10);
+    if (!cleanName) return;
+
+    const cleanTarget =
+      exTarget.trim() ||
+      (lang === 'ka' ? 'საკუთარი ვარჯიში' : 'Custom durability drill');
+    const cleanBreath =
+      exBreath.trim() ||
+      (lang === 'ka'
+        ? 'მკვეთრი „ცშ“ ამოსუნთქვა დაძაბვაზე'
+        : 'Sharp "tsh" exhale on effort');
+    const stepLines = exStepsText
+      .split('
+')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const exId = editingExId ?? createId('ex');
+    const isRounds = exUnit === 'rounds';
+    const workSec = Math.max(15, parseInt(exWorkSec, 10) || 120);
+    const restSec = Math.max(10, parseInt(exRestSec, 10) || 60);
+
+    const newDef: ExerciseDef = {
+      id: exId,
+      category: exLoadsKnees || exLoadsAnkles ? 'knee_lower' : 'conditioning',
+      unit: exUnit,
+      met: exMet,
+      kneeStress: exLoadsKnees,
+      kneePainStress: exLoadsKnees,
+      ankleStress: exLoadsAnkles,
+      anklePainStress: exLoadsAnkles,
+      isCustom: true,
+      assignedRoles: exRoles,
+      defaultSets: isRounds ? [1, 1, 1] : [setsNum, setsNum, setsNum],
+      defaultAmount: [amtNum, amtNum, amtNum],
+      roundWorkSec: isRounds ? workSec : undefined,
+      roundRestSec: isRounds ? restSec : undefined,
+      name: { ka: cleanName, en: cleanName },
+      shortTarget: { ka: cleanTarget, en: cleanTarget },
+      breathingCue: { ka: cleanBreath, en: cleanBreath },
+      steps: {
+        ka: stepLines.length > 0 ? stepLines : [cleanTarget],
+        en: stepLines.length > 0 ? stepLines : [cleanTarget],
+      },
+    };
+
+    onSaveCustomExercise(newDef);
+    if (exEditorMode === 'create' && !exRoles.includes(selectedRole)) {
+      handleAddExerciseToToday(exId);
+    }
+    setExEditorMode('none');
+  };
+
   // Synced 2-second Walk Logger handlers
   const setWalkFromSteps = (steps: number) => {
     const clean = Math.max(0, Math.round(steps));
@@ -332,11 +528,18 @@ export const WeekTab: React.FC<Props> = ({
     return <Dumbbell size={size} />;
   };
 
-  const unitLabel = (unit: 'seconds' | 'reps' | 'reps_per_side' | 'rounds') => {
+  const unitLabel = (unit: ExerciseUnit) => {
     if (unit === 'seconds') return t.week.unitSec;
     if (unit === 'reps_per_side') return t.week.unitPerSide;
     if (unit === 'rounds') return t.week.unitRounds;
     return t.week.unitReps;
+  };
+
+  const sideLabel = (side?: JointSide) => {
+    if (side === 'left') return t.week.sideLeft;
+    if (side === 'right') return t.week.sideRight;
+    if (side === 'both') return t.week.sideBoth;
+    return '';
   };
 
   const handleToggleSwapPick = (idx: number) => {
@@ -355,12 +558,55 @@ export const WeekTab: React.FC<Props> = ({
     }
   };
 
-  const setReadiness = (field: 'kneeStatus' | 'cardioStatus', val: KneeStatus | CardioStatus) => {
+  const setJointStatus = (joint: 'knee' | 'ankle', val: JointStatus) => {
+    mutateDay((prev) => {
+      const key = joint === 'knee' ? 'kneeStatus' : 'ankleStatus';
+      const sideKey = joint === 'knee' ? 'kneeSide' : 'ankleSide';
+      const nextVal = prev[key] === val ? undefined : val;
+      return {
+        ...prev,
+        [key]: nextVal,
+        [sideKey]:
+          nextVal && nextVal !== 'good'
+            ? prev[sideKey] ?? (joint === 'knee' ? 'left' : 'both')
+            : undefined,
+      };
+    });
+  };
+
+  const setJointSide = (joint: 'knee' | 'ankle', side: JointSide) => {
     mutateDay((prev) => ({
       ...prev,
-      [field]: prev[field] === val ? undefined : val,
+      [joint === 'knee' ? 'kneeSide' : 'ankleSide']: side,
     }));
   };
+
+  const setCardioReadiness = (val: CardioStatus) => {
+    mutateDay((prev) => ({
+      ...prev,
+      cardioStatus: prev.cardioStatus === val ? undefined : val,
+    }));
+  };
+
+  const activeJointTags = useMemo(() => {
+    const tags: string[] = [];
+    if (jointReadiness.knee !== 'good') {
+      const s = sideLabel(jointReadiness.kneeSide);
+      const st =
+        jointReadiness.knee === 'painful' ? t.week.jointPainful : t.week.kneeTight;
+      tags.push(`${t.week.jointKneeWord}${s ? ` (${s})` : ''}: ${st}`);
+    }
+    if (jointReadiness.ankle !== 'good') {
+      const s = sideLabel(jointReadiness.ankleSide);
+      const st =
+        jointReadiness.ankle === 'painful' ? t.week.jointPainful : t.week.kneeTight;
+      tags.push(`${t.week.jointAnkleWord}${s ? ` (${s})` : ''}: ${st}`);
+    }
+    return tags.join(' • ');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jointReadiness, lang]);
+
+  const showReadinessSection = selectedRole !== 'rest' || dayLog.walk.steps > 0;
 
   return (
     <div className="tab-content">
@@ -570,16 +816,45 @@ export const WeekTab: React.FC<Props> = ({
               {t.roles[selectedRole].desc}
             </p>
           </div>
-          {dayBurn.total > 0 && (
-            <div className="day-kcal-badge">
-              <Flame size={14} /> {dayBurn.total}
-            </div>
-          )}
+          <div className="day-header-right">
+            {dayBurn.total > 0 && (
+              <div className="day-kcal-badge">
+                <Flame size={14} /> {dayBurn.total}
+              </div>
+            )}
+            <button
+              type="button"
+              className="compact-btn"
+              onClick={() => {
+                setExEditorMode('none');
+                setExLibOpen(true);
+              }}
+            >
+              {t.week.addExerciseBtn}
+            </button>
+          </div>
         </div>
 
         {/* BOXING DAY VIEW */}
         {selectedRole === 'boxing' && (
           <div className="day-body-stack">
+            {adaptation.isPainMode && (
+              <div className="danger-banner">
+                <ShieldAlert size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+                <div>
+                  <div className="strong-text small">{t.week.boxingPainBanner}</div>
+                  {activeJointTags && (
+                    <div className="small strong-text" style={{ marginTop: 2 }}>
+                      {activeJointTags}
+                    </div>
+                  )}
+                  <div className="small" style={{ marginTop: 2 }}>
+                    {t.week.boxingPainSub}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* 1-Tap Pre-Class Warmup */}
             <div className={`warmup-box ${dayLog.preWarmupDone ? 'done' : ''}`}>
               <div className="warmup-info">
@@ -605,7 +880,8 @@ export const WeekTab: React.FC<Props> = ({
                 <div>
                   <div className="strong-text">{t.week.boxingSession}</div>
                   <div className="small muted">
-                    ≈ {calcBoxingKcal(dayLog.boxingMinutes, effectiveWeightKg)} kcal ({effectiveWeightKg.toFixed(1)} kg)
+                    ≈ {calcBoxingKcal(dayLog.boxingMinutes, effectiveWeightKg)} kcal (
+                    {effectiveWeightKg.toFixed(1)} kg)
                   </div>
                 </div>
                 <div className="stepper">
@@ -622,7 +898,9 @@ export const WeekTab: React.FC<Props> = ({
                   >
                     <Minus size={15} />
                   </button>
-                  <span className="step-val">{dayLog.boxingMinutes} {t.week.minutes}</span>
+                  <span className="step-val">
+                    {dayLog.boxingMinutes} {t.week.minutes}
+                  </span>
                   <button
                     type="button"
                     className="step-btn"
@@ -673,32 +951,50 @@ export const WeekTab: React.FC<Props> = ({
           </div>
         )}
 
-        {/* HOME WORKOUT / WALK RECOVERY VIEW */}
-        {selectedRole !== 'boxing' && selectedRole !== 'rest' && (
+        {/* HOME WORKOUT / WALK RECOVERY / CUSTOM EXERCISES LIST */}
+        {(visibleExerciseIds.length > 0 || (selectedRole !== 'boxing' && selectedRole !== 'rest')) && (
           <div className="day-body-stack">
-            {kneeAdapted && (
-              <div className="alert-banner">
+            {selectedRole !== 'boxing' && selectedRole !== 'rest' && adaptation.adapted && (
+              <div className={adaptation.isPainMode ? 'danger-banner' : 'alert-banner'}>
                 <ShieldAlert size={18} style={{ flexShrink: 0, marginTop: 2 }} />
                 <div>
-                  <div className="strong-text small">{t.week.kneeAdaptedBanner}</div>
-                  <div className="small">{t.week.kneeAdaptedSub}</div>
+                  <div className="strong-text small">
+                    {adaptation.isPainMode ? t.week.jointPainBanner : t.week.jointTightBanner}
+                  </div>
+                  {activeJointTags && (
+                    <div className="small strong-text" style={{ marginTop: 2 }}>
+                      {activeJointTags}
+                    </div>
+                  )}
+                  <div className="small" style={{ marginTop: 2 }}>
+                    {adaptation.isPainMode ? t.week.jointPainSub : t.week.jointTightSub}
+                  </div>
                 </div>
               </div>
             )}
 
             <div className="exercise-list">
-              {exerciseIds.map((exId) => {
-                const def = EXERCISES[exId];
+              {visibleExerciseIds.map((exId) => {
+                const def = getExerciseDef(exId, state.customExercises);
+                if (!def) return null;
                 const { sets, amount } = getExercisePlanValues(
                   exId,
                   state.settings.progressionLevel,
-                  dayLog
+                  dayLog,
+                  state.customExercises
                 );
                 const isDone = dayLog.completedExercises.includes(exId);
                 const isExpanded = Boolean(expandedEx[exId]);
-                const kcal = calcExerciseKcal(exId, sets, amount, effectiveWeightKg);
+                const kcal = calcExerciseKcal(
+                  exId,
+                  sets,
+                  amount,
+                  effectiveWeightKg,
+                  state.customExercises
+                );
                 const hasTimer = def.unit === 'seconds' || def.unit === 'rounds';
                 const stepDelta = def.unit === 'seconds' ? 5 : def.unit === 'rounds' ? 1 : 2;
+                const isManuallyAdded = (dayLog.addedExercises ?? []).includes(exId);
 
                 return (
                   <div key={exId} className={`exercise-card ${isDone ? 'ex-done' : ''}`}>
@@ -713,21 +1009,34 @@ export const WeekTab: React.FC<Props> = ({
                       </button>
 
                       <div className="ex-main">
-                        <div className="ex-name">{def.name[lang]}</div>
+                        <div className="row-gap-sm" style={{ flexWrap: 'wrap' }}>
+                          <span className="ex-name">{def.name[lang]}</span>
+                          {def.isCustom && (
+                            <span className="pill pill-info">{t.week.customBadge}</span>
+                          )}
+                        </div>
                         <div className="small muted">{def.shortTarget[lang]}</div>
                         <div className="ex-breathing-pill">
                           <Wind size={12} /> {def.breathingCue[lang]}
                         </div>
                       </div>
+
+                      {isManuallyAdded && (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          style={{ width: 28, height: 28, flexShrink: 0 }}
+                          onClick={() => handleRemoveExerciseFromToday(exId)}
+                          aria-label="Remove from today"
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
                     </div>
 
                     <div className="ex-controls-row">
                       <div className="ex-target-controls">
-                        {def.unit !== 'rounds' && (
-                          <span className="sets-chip">
-                            {sets} ×
-                          </span>
-                        )}
+                        {def.unit !== 'rounds' && <span className="sets-chip">{sets} ×</span>}
                         <div className="stepper compact-stepper">
                           <button
                             type="button"
@@ -789,7 +1098,7 @@ export const WeekTab: React.FC<Props> = ({
         )}
 
         {/* REST DAY VIEW */}
-        {selectedRole === 'rest' && (
+        {selectedRole === 'rest' && visibleExerciseIds.length === 0 && (
           <div className="rest-box">
             <Moon size={28} className="accent-info" />
             <div className="strong-text">{t.week.restDayTitle}</div>
@@ -799,48 +1108,118 @@ export const WeekTab: React.FC<Props> = ({
           </div>
         )}
 
-        {/* POST-SESSION READINESS (Shown on active days) */}
-        {selectedRole !== 'rest' && (
+        {/* POST-SESSION JOINT & CARDIO READINESS */}
+        {showReadinessSection && (
           <div className="readiness-section">
-            <div className="small strong-text muted" style={{ marginBottom: 8 }}>
+            <div className="small strong-text muted" style={{ marginBottom: 10 }}>
               <HeartPulse size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
               {t.week.readinessTitle}
             </div>
-            <div className="readiness-grid">
+
+            <div className="readiness-stack">
+              {/* Knee Status (Good / Tight / Painful + L/R/Both side) */}
               <div className="readiness-group">
-                <span className="small muted">{t.week.leftKnee}</span>
-                <div className="pill-toggle-row">
+                <div className="card-header-row">
+                  <span className="small strong-text">{t.week.leftKnee}</span>
+                  {(dayLog.kneeStatus === 'tight' || dayLog.kneeStatus === 'painful') && (
+                    <div className="side-pills-row">
+                      {(['left', 'right', 'both'] as JointSide[]).map((side) => (
+                        <button
+                          key={side}
+                          type="button"
+                          className={`side-pill ${dayLog.kneeSide === side ? 'active' : ''}`}
+                          onClick={() => setJointSide('knee', side)}
+                        >
+                          {sideLabel(side)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="pill-toggle-row-3">
                   <button
                     type="button"
                     className={`toggle-chip ${dayLog.kneeStatus === 'good' ? 'active-good' : ''}`}
-                    onClick={() => setReadiness('kneeStatus', 'good')}
+                    onClick={() => setJointStatus('knee', 'good')}
                   >
                     {t.week.kneeGood}
                   </button>
                   <button
                     type="button"
                     className={`toggle-chip ${dayLog.kneeStatus === 'tight' ? 'active-warn' : ''}`}
-                    onClick={() => setReadiness('kneeStatus', 'tight')}
+                    onClick={() => setJointStatus('knee', 'tight')}
                   >
                     {t.week.kneeTight}
+                  </button>
+                  <button
+                    type="button"
+                    className={`toggle-chip ${dayLog.kneeStatus === 'painful' ? 'active-pain' : ''}`}
+                    onClick={() => setJointStatus('knee', 'painful')}
+                  >
+                    {t.week.jointPainful}
                   </button>
                 </div>
               </div>
 
+              {/* Ankles Status (Good / Tight / Painful + L/R/Both side) */}
               <div className="readiness-group">
-                <span className="small muted">{t.week.first10Min}</span>
+                <div className="card-header-row">
+                  <span className="small strong-text">{t.week.anklesLabel}</span>
+                  {(dayLog.ankleStatus === 'tight' || dayLog.ankleStatus === 'painful') && (
+                    <div className="side-pills-row">
+                      {(['left', 'right', 'both'] as JointSide[]).map((side) => (
+                        <button
+                          key={side}
+                          type="button"
+                          className={`side-pill ${dayLog.ankleSide === side ? 'active' : ''}`}
+                          onClick={() => setJointSide('ankle', side)}
+                        >
+                          {sideLabel(side)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="pill-toggle-row-3">
+                  <button
+                    type="button"
+                    className={`toggle-chip ${dayLog.ankleStatus === 'good' ? 'active-good' : ''}`}
+                    onClick={() => setJointStatus('ankle', 'good')}
+                  >
+                    {t.week.kneeGood}
+                  </button>
+                  <button
+                    type="button"
+                    className={`toggle-chip ${dayLog.ankleStatus === 'tight' ? 'active-warn' : ''}`}
+                    onClick={() => setJointStatus('ankle', 'tight')}
+                  >
+                    {t.week.kneeTight}
+                  </button>
+                  <button
+                    type="button"
+                    className={`toggle-chip ${dayLog.ankleStatus === 'painful' ? 'active-pain' : ''}`}
+                    onClick={() => setJointStatus('ankle', 'painful')}
+                  >
+                    {t.week.jointPainful}
+                  </button>
+                </div>
+              </div>
+
+              {/* First 10-Min Cardio */}
+              <div className="readiness-group">
+                <span className="small strong-text">{t.week.first10Min}</span>
                 <div className="pill-toggle-row">
                   <button
                     type="button"
                     className={`toggle-chip ${dayLog.cardioStatus === 'smooth' ? 'active-good' : ''}`}
-                    onClick={() => setReadiness('cardioStatus', 'smooth')}
+                    onClick={() => setCardioReadiness('smooth')}
                   >
                     {t.week.cardioSmooth}
                   </button>
                   <button
                     type="button"
                     className={`toggle-chip ${dayLog.cardioStatus === 'rough' ? 'active-warn' : ''}`}
-                    onClick={() => setReadiness('cardioStatus', 'rough')}
+                    onClick={() => setCardioReadiness('rough')}
                   >
                     {t.week.cardioRough}
                   </button>
@@ -923,7 +1302,6 @@ export const WeekTab: React.FC<Props> = ({
         </div>
       </div>
 
-
       {/* WORKOUT-ADAPTIVE HYDRATION TRACKER */}
       <div className="card hydration-card">
         <div className="card-header-row">
@@ -940,7 +1318,8 @@ export const WeekTab: React.FC<Props> = ({
           <div>
             <span className="water-current-num">{formatLiters(waterMl)}</span>
             <span className="water-target-num">
-              {' '}/ {formatLiters(hydrationTarget.totalMl)} L
+              {' '}
+              / {formatLiters(hydrationTarget.totalMl)} L
             </span>
           </div>
           <div className="small muted">
@@ -1062,6 +1441,355 @@ export const WeekTab: React.FC<Props> = ({
           </div>
         )}
       </div>
+
+      {/* EXERCISE LIBRARY & CUSTOM EXERCISE CREATOR MODAL */}
+      {exLibOpen && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true">
+          <div className="modal-card food-lib-modal">
+            <div className="modal-header">
+              <h3 className="modal-title">
+                {exEditorMode === 'create'
+                  ? t.week.createExTitle
+                  : exEditorMode === 'edit'
+                  ? t.week.editExTitle
+                  : t.week.exLibTitle}
+              </h3>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => {
+                  if (exEditorMode !== 'none') setExEditorMode('none');
+                  else setExLibOpen(false);
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {exEditorMode === 'none' ? (
+              <>
+                <div className="lib-search-row" style={{ marginBottom: 10 }}>
+                  <div className="small muted" style={{ flex: 1 }}>
+                    {t.weekdaysFull[selectedDayIdx]} • {t.roles[selectedRole].badge}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn primary small-btn"
+                    onClick={openCreateExercise}
+                  >
+                    {t.week.newExBtn}
+                  </button>
+                </div>
+
+                <div className="food-lib-list">
+                  {state.customExercises.length > 0 && (
+                    <>
+                      <div className="small strong-text muted">{t.week.exCustomSection}</div>
+                      {state.customExercises.map((ex) => {
+                        const inToday = visibleExerciseIds.includes(ex.id);
+                        return (
+                          <div key={ex.id} className="lib-food-item">
+                            <div className="lib-food-head">
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div className="strong-text small">{ex.name[lang]}</div>
+                                <div className="small muted">
+                                  {ex.unit !== 'rounds' ? `${ex.defaultSets[0]} × ` : ''}
+                                  {ex.defaultAmount[0]} {unitLabel(ex.unit)} • {ex.shortTarget[lang]}
+                                </div>
+                              </div>
+                              <div className="row-gap-sm">
+                                <button
+                                  type="button"
+                                  className="icon-btn"
+                                  onClick={() => openEditExercise(ex)}
+                                  aria-label="Edit"
+                                >
+                                  <Pencil size={14} />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="icon-btn danger"
+                                  onClick={() => onDeleteCustomExercise(ex.id)}
+                                  aria-label="Delete"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`btn small-btn ${inToday ? 'secondary' : 'primary'}`}
+                                  onClick={() => {
+                                    if (inToday) handleRemoveExerciseFromToday(ex.id);
+                                    else handleAddExerciseToToday(ex.id);
+                                  }}
+                                >
+                                  {inToday ? <Check size={14} /> : <Plus size={14} />}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </>
+                  )}
+
+                  <div className="small strong-text muted" style={{ marginTop: 6 }}>
+                    {t.week.exBuiltInSection}
+                  </div>
+                  {BUILTIN_EXERCISE_LIST.map((ex) => {
+                    const inToday = visibleExerciseIds.includes(ex.id);
+                    return (
+                      <div key={ex.id} className="lib-food-item">
+                        <div className="lib-food-head">
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div className="strong-text small">{ex.name[lang]}</div>
+                            <div className="small muted">
+                              {ex.unit !== 'rounds' ? `${ex.defaultSets[0]} × ` : ''}
+                              {ex.defaultAmount[0]} {unitLabel(ex.unit)}
+                              {inToday ? ` • ${t.week.exAddedTag}` : ''}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className={`btn small-btn ${inToday ? 'secondary' : 'primary'}`}
+                            onClick={() => {
+                              if (inToday) handleRemoveExerciseFromToday(ex.id);
+                              else handleAddExerciseToToday(ex.id);
+                            }}
+                          >
+                            {inToday ? <Check size={14} /> : <Plus size={14} />}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              /* CREATE / EDIT CUSTOM EXERCISE FORM */
+              <form className="food-editor-form" onSubmit={handleSaveCustomExerciseForm}>
+                <label className="mini-field">
+                  <span className="small muted">{t.week.exNamePlaceholder}</span>
+                  <input
+                    type="text"
+                    className="text-input"
+                    required
+                    placeholder={t.week.exNamePlaceholder}
+                    value={exName}
+                    onChange={(e) => setExName(e.target.value)}
+                  />
+                </label>
+
+                <label className="mini-field">
+                  <span className="small muted">{t.week.exTargetPlaceholder}</span>
+                  <input
+                    type="text"
+                    className="text-input"
+                    placeholder={t.week.exTargetPlaceholder}
+                    value={exTarget}
+                    onChange={(e) => setExTarget(e.target.value)}
+                  />
+                </label>
+
+                <label className="mini-field">
+                  <span className="small muted">{t.week.exBreathPlaceholder}</span>
+                  <input
+                    type="text"
+                    className="text-input"
+                    placeholder={t.week.exBreathPlaceholder}
+                    value={exBreath}
+                    onChange={(e) => setExBreath(e.target.value)}
+                  />
+                </label>
+
+                <div className="settings-grid-2">
+                  <label className="mini-field">
+                    <span className="small muted">{t.week.exUnitLabel}</span>
+                    <select
+                      className="text-input"
+                      value={exUnit}
+                      onChange={(e) => {
+                        const u = e.target.value as ExerciseUnit;
+                        setExUnit(u);
+                        if (u === 'seconds') setExAmount('45');
+                        else if (u === 'rounds') setExAmount('3');
+                        else setExAmount('12');
+                      }}
+                    >
+                      <option value="reps">{t.week.unitReps}</option>
+                      <option value="reps_per_side">{t.week.unitPerSide}</option>
+                      <option value="seconds">{t.week.unitSec} (⏱)</option>
+                      <option value="rounds">{t.week.unitRounds} (⏱)</option>
+                    </select>
+                  </label>
+
+                  {exUnit !== 'rounds' ? (
+                    <label className="mini-field">
+                      <span className="small muted">{t.week.exSetsLabel}</span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        className="text-input"
+                        min={1}
+                        max={8}
+                        value={exSets}
+                        onChange={(e) => setExSets(e.target.value)}
+                      />
+                    </label>
+                  ) : (
+                    <label className="mini-field">
+                      <span className="small muted">
+                        {t.week.exAmountLabel} ({t.week.unitRounds})
+                      </span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        className="text-input"
+                        min={1}
+                        max={12}
+                        value={exAmount}
+                        onChange={(e) => setExAmount(e.target.value)}
+                      />
+                    </label>
+                  )}
+                </div>
+
+                {exUnit !== 'rounds' ? (
+                  <label className="mini-field">
+                    <span className="small muted">
+                      {t.week.exAmountLabel} ({unitLabel(exUnit)})
+                    </span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      className="text-input"
+                      min={1}
+                      max={300}
+                      value={exAmount}
+                      onChange={(e) => setExAmount(e.target.value)}
+                    />
+                  </label>
+                ) : (
+                  <div className="settings-grid-2">
+                    <label className="mini-field">
+                      <span className="small muted">{t.week.exWorkSecLabel}</span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        className="text-input"
+                        value={exWorkSec}
+                        onChange={(e) => setExWorkSec(e.target.value)}
+                      />
+                    </label>
+                    <label className="mini-field">
+                      <span className="small muted">{t.week.exRestSecLabel}</span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        className="text-input"
+                        value={exRestSec}
+                        onChange={(e) => setExRestSec(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                )}
+
+                <div>
+                  <div className="small muted" style={{ marginBottom: 6 }}>
+                    {t.week.exIntensityLabel}
+                  </div>
+                  <div className="segmented-row">
+                    {(
+                      [
+                        [3.0, t.week.exIntensityLight],
+                        [4.5, t.week.exIntensityMod],
+                        [6.0, t.week.exIntensityHard],
+                      ] as [number, string][]
+                    ).map(([metVal, label]) => (
+                      <button
+                        key={metVal}
+                        type="button"
+                        className={`seg-btn ${exMet === metVal ? 'active' : ''}`}
+                        onClick={() => setExMet(metVal)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <label className="switch-row">
+                  <span className="small">{t.week.exLoadsKnees}</span>
+                  <input
+                    type="checkbox"
+                    className="toggle-checkbox"
+                    checked={exLoadsKnees}
+                    onChange={(e) => setExLoadsKnees(e.target.checked)}
+                  />
+                </label>
+
+                <label className="switch-row">
+                  <span className="small">{t.week.exLoadsAnkles}</span>
+                  <input
+                    type="checkbox"
+                    className="toggle-checkbox"
+                    checked={exLoadsAnkles}
+                    onChange={(e) => setExLoadsAnkles(e.target.checked)}
+                  />
+                </label>
+
+                <div>
+                  <div className="small muted" style={{ marginBottom: 6 }}>
+                    {t.week.exAssignRolesLabel}
+                  </div>
+                  <div className="role-chips-wrap">
+                    {ASSIGNABLE_ROLES.map((r) => {
+                      const active = exRoles.includes(r);
+                      return (
+                        <button
+                          key={r}
+                          type="button"
+                          className={`cat-chip ${active ? 'active' : ''}`}
+                          onClick={() =>
+                            setExRoles((prev) =>
+                              prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r]
+                            )
+                          }
+                        >
+                          {t.roles[r].badge}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <label className="mini-field">
+                  <span className="small muted">{t.week.exStepsLabel}</span>
+                  <textarea
+                    className="text-input text-area"
+                    style={{ minHeight: 74, marginTop: 0 }}
+                    placeholder={t.week.exStepsPlaceholder}
+                    value={exStepsText}
+                    onChange={(e) => setExStepsText(e.target.value)}
+                  />
+                </label>
+
+                <div className="modal-actions">
+                  <button
+                    type="button"
+                    className="btn secondary"
+                    onClick={() => setExEditorMode('none')}
+                  >
+                    {t.week.cancel}
+                  </button>
+                  <button type="submit" className="btn primary">
+                    {t.week.saveExBtn}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* SWAP DAYS MODAL */}
       {swapModalOpen && (

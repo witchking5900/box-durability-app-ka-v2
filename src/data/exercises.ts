@@ -1,12 +1,15 @@
-import { DayRole, ExerciseDef, ExerciseId, Lang, TimerStage } from '../types';
+import { BuiltInExerciseId, DayRole, ExerciseDef, ExerciseId, JointStatus, Lang, TimerStage } from '../types';
 
-export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
+export const EXERCISES: Record<BuiltInExerciseId, ExerciseDef> = {
   wall_sit: {
     id: 'wall_sit',
     category: 'knee_lower',
     unit: 'seconds',
     met: 3.8,
     kneeStress: false,
+    kneePainStress: true,
+    ankleStress: false,
+    anklePainStress: true,
     defaultSets: [3, 3, 3],
     defaultAmount: [40, 50, 60],
     name: {
@@ -40,6 +43,9 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     unit: 'reps',
     met: 5.0,
     kneeStress: true,
+    kneePainStress: true,
+    ankleStress: false,
+    anklePainStress: true,
     defaultSets: [3, 3, 4],
     defaultAmount: [12, 15, 15],
     name: {
@@ -73,6 +79,9 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     unit: 'reps_per_side',
     met: 4.8,
     kneeStress: true,
+    kneePainStress: true,
+    ankleStress: true,
+    anklePainStress: true,
     defaultSets: [3, 3, 3],
     defaultAmount: [8, 10, 12],
     name: {
@@ -106,6 +115,9 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     unit: 'reps_per_side',
     met: 3.2,
     kneeStress: false,
+    kneePainStress: false,
+    ankleStress: true,
+    anklePainStress: true,
     defaultSets: [3, 3, 3],
     defaultAmount: [10, 12, 15],
     name: {
@@ -139,6 +151,9 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     unit: 'reps_per_side',
     met: 3.5,
     kneeStress: false,
+    kneePainStress: false,
+    ankleStress: false,
+    anklePainStress: false,
     defaultSets: [3, 3, 3],
     defaultAmount: [8, 10, 12],
     name: {
@@ -172,6 +187,9 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     unit: 'seconds',
     met: 1.8,
     kneeStress: false,
+    kneePainStress: false,
+    ankleStress: false,
+    anklePainStress: false,
     defaultSets: [2, 2, 3],
     defaultAmount: [60, 60, 60],
     name: {
@@ -205,6 +223,9 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     unit: 'reps',
     met: 4.0,
     kneeStress: false,
+    kneePainStress: false,
+    ankleStress: false,
+    anklePainStress: false,
     defaultSets: [3, 3, 3],
     defaultAmount: [16, 20, 24],
     name: {
@@ -238,6 +259,9 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     unit: 'reps',
     met: 3.0,
     kneeStress: false,
+    kneePainStress: false,
+    ankleStress: false,
+    anklePainStress: false,
     defaultSets: [2, 2, 3],
     defaultAmount: [12, 12, 15],
     name: {
@@ -271,6 +295,9 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     unit: 'reps_per_side',
     met: 2.3,
     kneeStress: false,
+    kneePainStress: false,
+    ankleStress: false,
+    anklePainStress: false,
     defaultSets: [2, 2, 2],
     defaultAmount: [8, 8, 10],
     name: {
@@ -304,6 +331,9 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     unit: 'rounds',
     met: 5.5,
     kneeStress: false,
+    kneePainStress: true,
+    ankleStress: true,
+    anklePainStress: true,
     defaultSets: [1, 1, 1],
     defaultAmount: [3, 4, 5],
     roundWorkSec: 180,
@@ -339,6 +369,9 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     unit: 'reps',
     met: 5.8,
     kneeStress: true,
+    kneePainStress: true,
+    ankleStress: true,
+    anklePainStress: true,
     defaultSets: [3, 3, 3],
     defaultAmount: [8, 10, 12],
     name: {
@@ -372,6 +405,9 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     unit: 'seconds',
     met: 4.5,
     kneeStress: false,
+    kneePainStress: true,
+    ankleStress: true,
+    anklePainStress: true,
     defaultSets: [3, 3, 3],
     defaultAmount: [45, 50, 60],
     name: {
@@ -403,6 +439,9 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     unit: 'rounds',
     met: 6.0,
     kneeStress: true,
+    kneePainStress: true,
+    ankleStress: true,
+    anklePainStress: true,
     defaultSets: [1, 1, 1],
     defaultAmount: [2, 3, 3],
     roundWorkSec: 120,
@@ -572,13 +611,78 @@ export const ROLE_EXERCISES: Record<DayRole, ExerciseId[]> = {
   rest: [],
 };
 
+export const BUILTIN_EXERCISE_LIST: ExerciseDef[] = Object.values(EXERCISES);
+
+export function getExerciseDef(
+  id: ExerciseId,
+  customExercises: ExerciseDef[] = []
+): ExerciseDef | undefined {
+  const builtIn = (EXERCISES as Record<string, ExerciseDef>)[id];
+  if (builtIn) return builtIn;
+  return customExercises.find((c) => c.id === id);
+}
+
+export function getAllExercises(customExercises: ExerciseDef[] = []): ExerciseDef[] {
+  return [...customExercises, ...BUILTIN_EXERCISE_LIST];
+}
+
+export type AdaptationReason =
+  | 'knee_tight'
+  | 'knee_painful'
+  | 'ankle_tight'
+  | 'ankle_painful';
+
+export interface AdaptedWorkoutResult {
+  exerciseIds: ExerciseId[];
+  adapted: boolean;
+  isPainMode: boolean;
+  reasons: AdaptationReason[];
+}
+
+function isBlockedByJoints(
+  def: ExerciseDef,
+  knee: JointStatus,
+  ankle: JointStatus
+): boolean {
+  if (knee === 'painful' && (def.kneeStress || def.kneePainStress)) return true;
+  if (ankle === 'painful' && (def.ankleStress || def.anklePainStress)) return true;
+  if (knee === 'tight' && def.kneeStress) return true;
+  if (ankle === 'tight' && def.ankleStress) return true;
+  return false;
+}
+
 export function getAdaptedExercisesForRole(
   role: DayRole,
-  kneeTight: boolean
-): { exerciseIds: ExerciseId[]; kneeAdapted: boolean } {
-  const base = ROLE_EXERCISES[role] || [];
-  if (!kneeTight || base.length === 0) {
-    return { exerciseIds: base, kneeAdapted: false };
+  knee: JointStatus,
+  ankle: JointStatus,
+  customExercises: ExerciseDef[] = []
+): AdaptedWorkoutResult {
+  const baseBuiltIn: ExerciseId[] = ROLE_EXERCISES[role] || [];
+  const roleCustoms: ExerciseId[] = customExercises
+    .filter((c) => Array.isArray(c.assignedRoles) && c.assignedRoles.includes(role))
+    .map((c) => c.id);
+
+  const combinedBase: ExerciseId[] = [...baseBuiltIn];
+  for (const cid of roleCustoms) {
+    if (!combinedBase.includes(cid)) combinedBase.push(cid);
+  }
+
+  const reasons: AdaptationReason[] = [];
+  if (knee === 'painful') reasons.push('knee_painful');
+  else if (knee === 'tight') reasons.push('knee_tight');
+
+  if (ankle === 'painful') reasons.push('ankle_painful');
+  else if (ankle === 'tight') reasons.push('ankle_tight');
+
+  const isPainMode = knee === 'painful' || ankle === 'painful';
+
+  if (reasons.length === 0 || combinedBase.length === 0) {
+    return {
+      exerciseIds: combinedBase,
+      adapted: false,
+      isPainMode,
+      reasons,
+    };
   }
 
   let swapped = false;
@@ -586,21 +690,65 @@ export function getAdaptedExercisesForRole(
   const addUnique = (id: ExerciseId) => {
     if (!result.includes(id)) result.push(id);
   };
+  const tryAddIfSafe = (id: ExerciseId) => {
+    const def = getExerciseDef(id, customExercises);
+    if (def && !isBlockedByJoints(def, knee, ankle)) {
+      addUnique(id);
+      return true;
+    }
+    return false;
+  };
 
-  for (const id of base) {
-    if (EXERCISES[id].kneeStress) {
+  for (const id of combinedBase) {
+    const def = getExerciseDef(id, customExercises);
+    if (!def) continue;
+
+    if (isBlockedByJoints(def, knee, ankle)) {
       swapped = true;
-      if (id === 'tempo_squats') addUnique('wall_sit');
-      else if (id === 'reverse_lunges') addUnique('dead_bugs');
-      else if (id === 'rhythm_finisher' || id === 'step_back_burpees') addUnique('shadowboxing_50');
+      if (isPainMode) {
+        tryAddIfSafe('dead_bugs');
+        tryAddIfSafe('plank_shoulder_taps');
+        tryAddIfSafe('floor_ytw');
+        tryAddIfSafe('thoracic_open_books');
+      } else {
+        if (id === 'tempo_squats') {
+          if (!tryAddIfSafe('wall_sit')) tryAddIfSafe('dead_bugs');
+        } else if (id === 'reverse_lunges') {
+          tryAddIfSafe('dead_bugs');
+        } else if (id === 'calf_raises') {
+          tryAddIfSafe('thoracic_open_books');
+        } else if (id === 'rhythm_finisher' || id === 'step_back_burpees') {
+          if (!tryAddIfSafe('shadowboxing_50')) tryAddIfSafe('plank_shoulder_taps');
+        } else if (id === 'shadowboxing_50' || id === 'high_knee_marching') {
+          tryAddIfSafe('plank_shoulder_taps');
+          tryAddIfSafe('floor_ytw');
+        } else {
+          tryAddIfSafe('dead_bugs');
+        }
+      }
     } else {
       addUnique(id);
     }
   }
 
-  if (swapped) {
-    addUnique('nasal_breathing');
+  if (isPainMode && swapped) {
+    for (const safeId of [
+      'dead_bugs',
+      'plank_shoulder_taps',
+      'floor_ytw',
+      'thoracic_open_books',
+      'nasal_breathing',
+    ]) {
+      tryAddIfSafe(safeId);
+    }
+  } else if (swapped) {
+    tryAddIfSafe('nasal_breathing');
   }
 
-  return { exerciseIds: result, kneeAdapted: swapped };
+  return {
+    exerciseIds: result,
+    adapted: swapped,
+    isPainMode,
+    reasons,
+  };
 }

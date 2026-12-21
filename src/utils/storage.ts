@@ -1,4 +1,4 @@
-import { AppState, CustomFoodCategory, DayLog, FoodCombo, WeekCycle } from '../types';
+import { AppState, CustomFoodCategory, DayLog, ExerciseDef, FoodCombo, WeekCycle } from '../types';
 import { getMondayIso, getTodayIso } from './dates';
 import { buildWeekRoles } from './schedule';
 
@@ -65,6 +65,7 @@ export function getDefaultState(): AppState {
     progressionLevel: 1,
     dismissedProgressionWeek: null,
     showSnackEquivalents: true,
+    timerSoundEnabled: true,
     nightReminderEnabled: true,
     nightReminderTime: '22:30',
     weighInReminderEnabled: true,
@@ -95,6 +96,7 @@ export function getDefaultState(): AppState {
     hiddenBuiltInFoodIds: [],
     customFoodCategories: [],
     savedCombos: [],
+    customExercises: [],
   };
 }
 
@@ -143,6 +145,39 @@ function normalizeCombos(raw: unknown): FoodCombo[] {
   return out;
 }
 
+function normalizeCustomExercises(raw: unknown): ExerciseDef[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ExerciseDef[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (
+      item &&
+      typeof item === 'object' &&
+      typeof (item as ExerciseDef).id === 'string' &&
+      (item as ExerciseDef).name &&
+      typeof (item as ExerciseDef).unit === 'string'
+    ) {
+      const ex = item as ExerciseDef;
+      if (!seen.has(ex.id)) {
+        seen.add(ex.id);
+        out.push({
+          ...ex,
+          isCustom: true,
+          met: typeof ex.met === 'number' && ex.met > 0 ? ex.met : 4.0,
+          defaultSets: Array.isArray(ex.defaultSets) && ex.defaultSets.length === 3
+            ? ex.defaultSets
+            : [3, 3, 3],
+          defaultAmount: Array.isArray(ex.defaultAmount) && ex.defaultAmount.length === 3
+            ? ex.defaultAmount
+            : [10, 10, 10],
+          assignedRoles: Array.isArray(ex.assignedRoles) ? ex.assignedRoles : [],
+        });
+      }
+    }
+  }
+  return out;
+}
+
 function normalizeWeeks(weeks: Record<string, WeekCycle>): Record<string, WeekCycle> {
   const out: Record<string, WeekCycle> = {};
   for (const [k, wk] of Object.entries(weeks)) {
@@ -153,6 +188,8 @@ function normalizeWeeks(weeks: Record<string, WeekCycle>): Record<string, WeekCy
         waterMl: typeof dLog.waterMl === 'number' && dLog.waterMl >= 0 ? dLog.waterMl : 0,
         foodEntries: Array.isArray(dLog.foodEntries) ? dLog.foodEntries : [],
         isEvenDay: Boolean(dLog.isEvenDay),
+        addedExercises: Array.isArray(dLog.addedExercises) ? dLog.addedExercises : [],
+        removedExercises: Array.isArray(dLog.removedExercises) ? dLog.removedExercises : [],
       };
     }
     out[k] = { ...wk, days: normalizedDays };
@@ -208,6 +245,7 @@ export function loadState(): AppState {
         : [],
       customFoodCategories: normalizeCategories(parsed.customFoodCategories),
       savedCombos: normalizeCombos(parsed.savedCombos),
+      customExercises: normalizeCustomExercises(parsed.customExercises),
     };
 
     return ensureCurrentWeek(merged);
@@ -248,6 +286,7 @@ export function validateImportedState(rawJson: string): AppState | null {
         : [],
       customFoodCategories: normalizeCategories(parsed.customFoodCategories),
       savedCombos: normalizeCombos(parsed.savedCombos),
+      customExercises: normalizeCustomExercises(parsed.customExercises),
     };
     return ensureCurrentWeek(merged);
   } catch {

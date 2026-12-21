@@ -14,6 +14,7 @@ import {
   AppState,
   CustomFoodCategory,
   DayLog,
+  ExerciseDef,
   FoodCombo,
   FoodItem,
   ProgressionLevel,
@@ -280,6 +281,20 @@ export const App: React.FC = () => {
     }));
   };
 
+  const handleSaveCustomExercise = (ex: ExerciseDef) => {
+    setState((prev) => ({
+      ...prev,
+      customExercises: [ex, ...prev.customExercises.filter((c) => c.id !== ex.id)],
+    }));
+  };
+
+  const handleDeleteCustomExercise = (exId: string) => {
+    setState((prev) => ({
+      ...prev,
+      customExercises: prev.customExercises.filter((c) => c.id !== exId),
+    }));
+  };
+
   const handleQuickLogSosWater = () => {
     const monday = getMondayIso(new Date());
     const today = getTodayIso();
@@ -378,6 +393,8 @@ export const App: React.FC = () => {
             onLaunchTimer={setActiveTimer}
             onOpenSos={() => setSosOpen(true)}
             onOpenFoodTab={() => setActiveTab('food')}
+            onSaveCustomExercise={handleSaveCustomExercise}
+            onDeleteCustomExercise={handleDeleteCustomExercise}
           />
         )}
 
@@ -457,6 +474,10 @@ export const App: React.FC = () => {
         <TimerSheet
           config={activeTimer}
           lang={lang}
+          soundEnabled={state.settings.timerSoundEnabled}
+          onToggleSound={() =>
+            handleUpdateSettings({ timerSoundEnabled: !state.settings.timerSoundEnabled })
+          }
           onClose={() => setActiveTimer(null)}
           onComplete={handleTimerComplete}
         />

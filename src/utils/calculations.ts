@@ -1,10 +1,13 @@
-import { EXERCISES } from '../data/exercises';
+import { getExerciseDef } from '../data/exercises';
 import {
   AppSettings,
   AppState,
   DayLog,
   DayRole,
+  ExerciseDef,
   ExerciseId,
+  JointSide,
+  JointStatus,
   ProgressionLevel,
   WeekCycle,
   WeightEntry,
@@ -145,11 +148,18 @@ export function calcWalkKcal(km: number, weightKg: number): number {
 export function getExercisePlanValues(
   id: ExerciseId,
   level: ProgressionLevel,
-  dayLog?: DayLog
+  dayLog?: DayLog,
+  customExercises: ExerciseDef[] = []
 ): { sets: number; amount: number } {
-  const def = EXERCISES[id];
+  const def = getExerciseDef(id, customExercises);
   const idx = level - 1;
   const override = dayLog?.exerciseOverrides?.[id];
+  if (!def) {
+    return {
+      sets: override ? override.sets : 3,
+      amount: override ? override.amount : 10,
+    };
+  }
   return {
     sets: override ? override.sets : def.defaultSets[idx],
     amount: override ? override.amount : def.defaultAmount[idx],
@@ -160,9 +170,11 @@ export function calcExerciseKcal(
   id: ExerciseId,
   sets: number,
   amount: number,
-  weightKg: number
+  weightKg: number,
+  customExercises: ExerciseDef[] = []
 ): number {
-  const def = EXERCISES[id];
+  const def = getExerciseDef(id, customExercises);
+  if (!def) return 0;
   let activeMinutes = 0;
 
   if (def.unit === 'seconds') {
@@ -183,7 +195,8 @@ export function calcExerciseKcal(
 export function calcDayBurn(
   dayLog: DayLog | undefined,
   weightKg: number,
-  level: ProgressionLevel
+  level: ProgressionLevel,
+  customExercises: ExerciseDef[] = []
 ): { boxing: number; home: number; walk: number; total: number } {
   if (!dayLog) return { boxing: 0, home: 0, walk: 0, total: 0 };
 
@@ -192,9 +205,9 @@ export function calcDayBurn(
 
   let home = 0;
   for (const exId of dayLog.completedExercises) {
-    if (EXERCISES[exId]) {
-      const { sets, amount } = getExercisePlanValues(exId, level, dayLog);
-      home += calcExerciseKcal(exId, sets, amount, weightKg);
+    if (getExerciseDef(exId, customExercises)) {
+      const { sets, amount } = getExercisePlanValues(exId, level, dayLog, customExercises);
+      home += calcExerciseKcal(exId, sets, amount, weightKg, customExercises);
     }
   }
   if (dayLog.preWarmupDone) {
@@ -212,7 +225,8 @@ export function calcDayBurn(
 export function calcWeekSummary(
   week: WeekCycle,
   weightLog: WeightEntry[],
-  level: ProgressionLevel
+  level: ProgressionLevel,
+  customExercises: ExerciseDef[] = []
 ): {
   boxingKcal: number;
   homeKcal: number;
@@ -221,6 +235,7 @@ export function calcWeekSummary(
   sessionsDone: number;
   effectiveWeight: EffectiveWeightResult;
   hasKneeTight: boolean;
+  hasJointIssue: boolean;
 } {
   const weekEndIso = addDaysIso(week.weekStartIso, 6);
   const effectiveWeight = getEffectiveWeight(weightLog, weekEndIso);
@@ -230,9 +245,10 @@ export function calcWeekSummary(
   let walkKcal = 0;
   let sessionsDone = 0;
   let hasKneeTight = false;
+  let hasJointIssue = false;
 
   for (const dayLog of Object.values(week.days)) {
-    const b = calcDayBurn(dayLog, effectiveWeight.weightKg, level);
+    const b = calcDayBurn(dayLog, effectiveWeight.weightKg, level, customExercises);
     boxingKcal += b.boxing;
     homeKcal += b.home;
     walkKcal += b.walk;
@@ -240,8 +256,12 @@ export function calcWeekSummary(
     if (dayLog.boxingDone || dayLog.completedExercises.length >= 2) {
       sessionsDone += 1;
     }
-    if (dayLog.kneeStatus === 'tight') {
+    if (dayLog.kneeStatus === 'tight' || dayLog.kneeStatus === 'painful') {
       hasKneeTight = true;
+      hasJointIssue = true;
+    }
+    if (dayLog.ankleStatus === 'tight' || dayLog.ankleStatus === 'painful') {
+      hasJointIssue = true;
     }
   }
 
@@ -253,6 +273,7 @@ export function calcWeekSummary(
     sessionsDone,
     effectiveWeight,
     hasKneeTight,
+    hasJointIssue,
   };
 }
 
@@ -396,7 +417,8 @@ export function calcDayNutrition(
   settings: Pick<
     AppSettings,
     'calorieTarget' | 'proteinFloor' | 'baselineKcal' | 'adaptBaselineToWeight'
-  >
+  >,
+  customExercises: ExerciseDef[] = []
 ): DayNutritionSummary {
   const entries = dayLog?.foodEntries ?? [];
   let intakeKcal = 0;
@@ -417,7 +439,7 @@ export function calcDayNutrition(
   fat = Number(fat.toFixed(1));
 
   const baselineKcal = calcEffectiveBaselineKcal(weightKg, settings);
-  const activeKcal = calcDayBurn(dayLog, weightKg, level).total;
+  const activeKcal = calcDayBurn(dayLog, weightKg, level, customExercises).total;
   const estimatedTdee = baselineKcal + activeKcal;
 
   const isEven = Boolean(dayLog?.isEvenDay) || entries.length === 0;
@@ -464,7 +486,8 @@ export function calcWeekNutritionSummary(
   settings: Pick<
     AppSettings,
     'calorieTarget' | 'proteinFloor' | 'baselineKcal' | 'adaptBaselineToWeight'
-  >
+  >,
+  customExercises: ExerciseDef[] = []
 ): WeekNutritionSummary {
   const weekEndIso = addDaysIso(week.weekStartIso, 6);
   const effKg = getEffectiveWeight(weightLog, weekEndIso).weightKg;
@@ -479,7 +502,7 @@ export function calcWeekNutritionSummary(
   for (let i = 0; i < 7; i++) {
     const dateIso = addDaysIso(week.weekStartIso, i);
     const log = week.days[dateIso];
-    const n = calcDayNutrition(log, effKg, level, settings);
+    const n = calcDayNutrition(log, effKg, level, settings, customExercises);
     if (n.isTracked) {
       loggedDays += 1;
       sumIntake += n.intakeKcal;
@@ -577,26 +600,75 @@ export function calcHabitStats(state: AppState): {
   };
 }
 
+export interface ActiveJointReadiness {
+  knee: JointStatus;
+  ankle: JointStatus;
+  kneeSide?: JointSide;
+  ankleSide?: JointSide;
+}
+
 /**
- * Checks if user had a knee='tight' flag in the last 5 days (up to today/targetDate)
+ * Determines active knee & ankle status on referenceIso by checking the most recent
+ * logged joint status within the lookback window (5 days for tight, 7 days for painful).
+ * Logging 'good' on a newer day immediately clears any earlier tight/painful flag.
  */
-export function isRecentKneeTight(state: AppState, referenceIso: string): boolean {
+export function getActiveJointReadiness(
+  state: AppState,
+  referenceIso: string
+): ActiveJointReadiness {
+  const recentLogs: { iso: string; diff: number; log: DayLog }[] = [];
+
   for (const wk of Object.values(state.weeks)) {
     for (const [iso, log] of Object.entries(wk.days)) {
-      if (log.kneeStatus === 'tight') {
-        const diff = diffDaysIso(iso, referenceIso);
-        if (diff >= 0 && diff <= 5) {
-          return true;
-        }
+      const diff = diffDaysIso(iso, referenceIso);
+      if (diff >= 0 && diff <= 7) {
+        recentLogs.push({ iso, diff, log });
       }
     }
   }
-  return false;
+
+  recentLogs.sort((a, b) => b.iso.localeCompare(a.iso));
+
+  let knee: JointStatus = 'good';
+  let kneeSide: JointSide | undefined;
+  for (const item of recentLogs) {
+    if (item.log.kneeStatus) {
+      if (item.log.kneeStatus === 'good') {
+        knee = 'good';
+      } else if (item.log.kneeStatus === 'painful' && item.diff <= 7) {
+        knee = 'painful';
+        kneeSide = item.log.kneeSide;
+      } else if (item.log.kneeStatus === 'tight' && item.diff <= 5) {
+        knee = 'tight';
+        kneeSide = item.log.kneeSide;
+      }
+      break;
+    }
+  }
+
+  let ankle: JointStatus = 'good';
+  let ankleSide: JointSide | undefined;
+  for (const item of recentLogs) {
+    if (item.log.ankleStatus) {
+      if (item.log.ankleStatus === 'good') {
+        ankle = 'good';
+      } else if (item.log.ankleStatus === 'painful' && item.diff <= 7) {
+        ankle = 'painful';
+        ankleSide = item.log.ankleSide;
+      } else if (item.log.ankleStatus === 'tight' && item.diff <= 5) {
+        ankle = 'tight';
+        ankleSide = item.log.ankleSide;
+      }
+      break;
+    }
+  }
+
+  return { knee, ankle, kneeSide, ankleSide };
 }
 
 /**
  * Offers a gentle 1-tap auto-progression nudge when the user has 2 consecutive
- * completed green weeks (>= 3 sessions, zero knee-tight flags) and level < 3.
+ * completed green weeks (>= 3 sessions, zero knee/ankle issues) and level < 3.
  */
 export function isProgressionNudgeEligible(
   state: AppState,
@@ -611,8 +683,18 @@ export function isProgressionNudgeEligible(
   const w2 = state.weeks[prev2];
   if (!w1 || !w2) return false;
 
-  const s1 = calcWeekSummary(w1, state.weightLog, state.settings.progressionLevel);
-  const s2 = calcWeekSummary(w2, state.weightLog, state.settings.progressionLevel);
+  const s1 = calcWeekSummary(
+    w1,
+    state.weightLog,
+    state.settings.progressionLevel,
+    state.customExercises
+  );
+  const s2 = calcWeekSummary(
+    w2,
+    state.weightLog,
+    state.settings.progressionLevel,
+    state.customExercises
+  );
 
-  return s1.sessionsDone >= 3 && !s1.hasKneeTight && s2.sessionsDone >= 3 && !s2.hasKneeTight;
+  return s1.sessionsDone >= 3 && !s1.hasJointIssue && s2.sessionsDone >= 3 && !s2.hasJointIssue;
 }

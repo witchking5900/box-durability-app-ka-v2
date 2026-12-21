@@ -125,9 +125,10 @@ export const FoodTab: React.FC<Props> = ({
         dayLog,
         effectiveWeightKg,
         state.settings.progressionLevel,
-        state.settings
+        state.settings,
+        state.customExercises
       ),
-    [dayLog, effectiveWeightKg, state.settings]
+    [dayLog, effectiveWeightKg, state.settings, state.customExercises]
   );
 
   const weekNutrition = useMemo(
@@ -136,9 +137,10 @@ export const FoodTab: React.FC<Props> = ({
         week,
         state.weightLog,
         state.settings.progressionLevel,
-        state.settings
+        state.settings,
+        state.customExercises
       ),
-    [week, state.weightLog, state.settings]
+    [week, state.weightLog, state.settings, state.customExercises]
   );
 
   const foodLibrary = useMemo(
@@ -779,7 +781,8 @@ export const FoodTab: React.FC<Props> = ({
               log,
               effectiveWeightKg,
               state.settings.progressionLevel,
-              state.settings
+              state.settings,
+              state.customExercises
             );
             const isToday = iso === todayIso;
             const isSelected = idx === selectedDayIdx;
