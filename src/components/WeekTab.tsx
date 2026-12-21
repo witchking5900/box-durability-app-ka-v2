@@ -438,8 +438,7 @@ export const WeekTab: React.FC<Props> = ({
     setExLoadsKnees(Boolean(ex.kneeStress || ex.kneePainStress));
     setExLoadsAnkles(Boolean(ex.ankleStress || ex.anklePainStress));
     setExRoles(ex.assignedRoles ?? []);
-    setExStepsText((ex.steps[lang] || []).join('
-'));
+    setExStepsText((ex.steps[lang] || []).join('\n'));
   };
 
   const handleSaveCustomExerciseForm = (e: React.FormEvent) => {
@@ -458,8 +457,7 @@ export const WeekTab: React.FC<Props> = ({
         ? 'მკვეთრი „ცშ“ ამოსუნთქვა დაძაბვაზე'
         : 'Sharp "tsh" exhale on effort');
     const stepLines = exStepsText
-      .split('
-')
+  .split('\n')
       .map((s) => s.trim())
       .filter(Boolean);
 
